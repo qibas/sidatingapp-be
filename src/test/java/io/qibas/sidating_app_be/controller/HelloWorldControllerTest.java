@@ -27,5 +27,25 @@ public class HelloWorldControllerTest {
                 .andExpect(MockMvcResultMatchers.view().name("hello"))
                 .andExpect(MockMvcResultMatchers.model().attribute("title", "Spring Boot MVC Introduction"))
                 .andExpect(MockMvcResultMatchers.model().attribute("message", "Hello World from Spring Boot MVC!"));
+    }   
+    
+    @Test
+    public void testHelloWithPathParamEndpointFirst() throws Exception {
+        String name = "Fikar";
+        mockMvc.perform(MockMvcRequestBuilders.get("/" + name))
+                .andExpect(MockMvcResultMatchers.status().isOk())
+                .andExpect(MockMvcResultMatchers.view().name("hello"))
+                .andExpect(MockMvcResultMatchers.model().attribute("title", "Spring Boot MVC Introduction"))
+                .andExpect(MockMvcResultMatchers.model().attribute("message", "Hello, " + name + "! Welcome to Spring Boot MVC!"));
+    }
+
+    @Test
+    public void testHelloWithPathParamEndpointSecond() throws Exception {
+        String name = "Rayyan";
+        mockMvc.perform(MockMvcRequestBuilders.get("/" + name))
+                .andExpect(MockMvcResultMatchers.status().isOk())
+                .andExpect(MockMvcResultMatchers.view().name("hello"))
+                .andExpect(MockMvcResultMatchers.model().attribute("title", "Spring Boot MVC Introduction"))
+                .andExpect(MockMvcResultMatchers.model().attribute("message", "Hello, " + name + "! Welcome to Spring Boot MVC!"));
     }
 }
