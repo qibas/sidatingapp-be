@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Detail Profile</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f9f9f9; margin: 20px; }
+        .container { background: #fff; padding: 20px; border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,.1); max-width: 600px; margin: auto; }
+        h1 { text-align: center; }
+        .field { margin: 10px 0; }
+        .label { font-weight: bold; }
+        a { text-decoration: none; padding: 6px 12px; border-radius: 4px;
+            background: #007bff; color: #fff; }
+        a:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1 th:text="${userProfile.name}">Profile Detail</h1>
+
+    <div class="field">
+        <span class="label">ID: </span>
+        <span th:text="${userProfile.id}"></span>
+    </div>
+
+    <div class="field">
+        <span class="label">Nickname: </span>
+        <span th:text="${userProfile.nickname}"></span>
+    </div>
+
+    <div class="field">
+        <span class="label">Email: </span>
+        <span th:text="${userProfile.email}"></span>
+    </div>
+
+    <div class="field">
+        <span class="label">Phone: </span>
+        <span th:text="${userProfile.phoneNumber}"></span>
+    </div>
+
+    <div class="field">
+        <span class="label">Location: </span>
+        <span th:text="${userProfile.location}"></span>
+    </div>
+
+    <div class="field">
+        <span class="label">Gender: </span>
+        <span th:text="${userProfile.gender}"></span>
+    </div>
+
+    <div class="field">
+        <span class="label">Birthdate: </span>
+        <span th:text="${#temporals.format(userProfile.birthdate, 'MMMM dd, yyyy')}"></span>
+    </div>
+
+    <div class="field">
+        <span class="label">Hobbies: </span>
+        <span th:text="${userProfile.hobbies}"></span>
+    </div>
+
+    <div class="field">
+        <span class="label">Interests: </span>
+        <span th:text="${userProfile.interests}"></span>
+    </div>
+
+    <div class="field">
+        <span class="label">Bio: </span>
+        <span th:text="${userProfile.bio}"></span>
+    </div>
+
+    <a th:href="@{/profile}">Back</a>
+</div>
+</body>
+</html>
