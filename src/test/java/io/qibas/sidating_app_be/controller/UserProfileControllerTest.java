@@ -4,10 +4,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import io.qibas.sidating_app_be.model.UserProfile;
+import io.qibas.sidating_app_be.service.UserProfileService;
+import  java.util.List;
+import java.time.LocalDate;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -17,15 +25,37 @@ class UserProfileControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @Autowired
-    private UserProfileController controller;
+    @MockBean
+    private UserProfileService userProfileService;
 
     private UUID existingId;
     private UUID fakeId = UUID.randomUUID();
+    private UserProfile dummyProfile;
 
     @BeforeEach
     void setUp() {
-        existingId = controller.getAllProfiles().get(0).getId();
+        existingId = UUID.randomUUID();
+        fakeId = UUID.randomUUID();
+        dummyProfile = UserProfile.builder()
+                .id(existingId)
+                .name("Test User")
+                .nickname("Tester")
+                .email("test@example.com")
+                .phoneNumber("0811223344")
+                .birthdate(LocalDate.of(2000, 1, 1))
+                .build();
+
+        when(userProfileService.getAllUserProfile()).thenReturn(List.of(dummyProfile));
+        when(userProfileService.getUserProfile(existingId)).thenReturn(dummyProfile);
+        when(userProfileService.getUserProfile(fakeId)).thenReturn(null);
+        when(userProfileService.createUserProfile(any(UserProfile.class))).thenReturn(dummyProfile);
+        when(userProfileService.updateUserProfile(any(UserProfile.class))).thenAnswer(invocation -> {
+            UserProfile arg = invocation.getArgument(0);
+            if (arg.getId() != null && arg.getId().equals(existingId)) return dummyProfile;
+            return null;
+        });
+        when(userProfileService.deleteProfile(existingId)).thenReturn(dummyProfile);
+        when(userProfileService.deleteProfile(fakeId)).thenReturn(null);
     }
 
     @Test
@@ -129,5 +159,74 @@ class UserProfileControllerTest {
         mockMvc.perform(delete("/profile/delete/" + fakeId))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/profile"));
+    }
+
+    @Test
+    void testFormMatchScore() throws Exception {
+        mockMvc.perform(get("/profile/match"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("profile/match"))
+                .andExpect(model().attributeExists("userProfiles"));
+    }
+
+    @Test
+    void testCalculateMatchScore_SameGender() throws Exception {
+        UserProfile user1 = UserProfile.builder()
+                .id(UUID.randomUUID())
+                .name("User1")
+                .nickname("U1")
+                .gender("MALE")
+                .build();
+        UserProfile user2 = UserProfile.builder()
+                .id(UUID.randomUUID())
+                .name("User2")
+                .nickname("U2")
+                .gender("MALE")
+                .build();
+
+        when(userProfileService.getUserProfile(user1.getId())).thenReturn(user1);
+        when(userProfileService.getUserProfile(user2.getId())).thenReturn(user2);
+        when(userProfileService.getAllUserProfile()).thenReturn(List.of(user1, user2));
+
+        mockMvc.perform(post("/profile/match")
+                .param("user1Id", user1.getId().toString())
+                .param("user2Id", user2.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("profile/match"))
+                .andExpect(model().attributeExists("matchScore"))
+                .andExpect(model().attributeExists("message"))
+                .andExpect(model().attributeExists("imageUrl"))
+                .andExpect(model().attribute("message", is("Sebatas Teman")))
+                .andExpect(model().attribute("imageUrl", containsString("idntimes.com")));
+    }
+
+    @Test
+    void testCalculateMatchScore_DifferentGender() throws Exception {
+        UserProfile user1 = UserProfile.builder()
+                .id(UUID.randomUUID())
+                .name("User1")
+                .nickname("U1")
+                .gender("MALE")
+                .build();
+        UserProfile user2 = UserProfile.builder()
+                .id(UUID.randomUUID())
+                .name("User2")
+                .nickname("U2")
+                .gender("FEMALE")
+                .build();
+
+        when(userProfileService.getUserProfile(user1.getId())).thenReturn(user1);
+        when(userProfileService.getUserProfile(user2.getId())).thenReturn(user2);
+        when(userProfileService.getAllUserProfile()).thenReturn(List.of(user1, user2));
+
+        mockMvc.perform(post("/profile/match")
+                .param("user1Id", user1.getId().toString())
+                .param("user2Id", user2.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("profile/match"))
+                .andExpect(model().attributeExists("matchScore"))
+                .andExpect(model().attributeExists("message"))
+                .andExpect(model().attributeExists("imageUrl"));
+                // Untuk pesan dan gambar, bisa dicek sesuai logic score jika ingin lebih spesifik
     }
 }

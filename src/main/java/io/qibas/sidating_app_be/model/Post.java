@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.util.List;
 
 @Data
 @Builder
@@ -18,4 +19,6 @@ public class Post {
     private String imageUrl;   // Link gambar
     private String caption;    // Caption tulisan
     private LocalDateTime createdAt;
+    private UserProfile userProfile; // Relasi ke UserProfile
+    private List<UserProfile> likes;
 }
