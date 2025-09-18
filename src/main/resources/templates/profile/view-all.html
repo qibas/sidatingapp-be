@@ -32,7 +32,7 @@
     <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
 
     <a class="btn-primary" th:href="@{/profile/create}">Tambah Profile</a>
-
+    <a class="btn-warning" th:href="@{/profile/match}" style="margin-left:8px;">Love Match Score</a>
     <table>
         <thead>
         <tr>
@@ -53,7 +53,6 @@
                 <a class="btn-primary" th:href="@{'/profile/' + ${profile.id}}">Detail</a>
                 <a class="btn-warning" th:href="@{'/profile/update/' + ${profile.id}}">Edit</a>
                 <form th:action="@{'/profile/delete/' + ${profile.id}}" method="post" style="display:inline;">
-                    <input type="hidden" name="_method" value="delete"/>
                     <button type="submit" class="btn-danger">Hapus</button>
                 </form>
             </td>

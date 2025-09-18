@@ -255,14 +255,40 @@
         <div class="article-meta">
             <div class="author-info">
                 <div class="author-avatar">
-                    <i class="fas fa-user"></i>
+                    <span th:text="${post.userProfile != null ? post.userProfile.nickname : 'U'}">U</span>
                 </div>
                 <div class="author-details">
-                    <h4>User ID: <span th:text="${post.userId}">User ID</span></h4>
-                    <div class="post-date" th:text="${#temporals.format(post.createdAt, 'MMM dd, yyyy')} + ' · ' + ${#temporals.format(post.createdAt, 'HH:mm')}">
+                    <h4>
+                        <span th:text="${post.userProfile != null ? post.userProfile.name : 'User-' + post.userId}">User Name</span>
+                    </h4>
+                    <div class="post-date" 
+                        th:text="${#temporals.format(post.createdAt, 'MMM dd, yyyy')} + ' · ' + ${#temporals.format(post.createdAt, 'HH:mm')}">
                         Published Date
                     </div>
                 </div>
+
+            </div>
+            <!-- Likes Section -->
+            <div style="margin-top:12px; display:flex; align-items:center; gap:8px;">
+                <i class="fas fa-heart" style="color:#DC3545;"></i>
+                <span th:text="${post.likes != null ? post.likes.size() : 0}">0</span>
+                <span style="font-size:14px; color:#6b6b6b;">Likes</span>
+                <form th:action="@{/posts/like/{id}(id=${post.id})}" method="post" style="display:inline; margin-left:12px;">
+                    <select name="userId" class="form-select d-inline" style="width:auto; display:inline-block; height:32px; font-size:14px; padding:2px 8px; margin-right:8px;" required>
+                        <option value="" disabled selected>Pilih User</option>
+                        <option th:each="user : ${userProfiles}" th:value="${user.id}" th:text="${user.nickname != null ? user.nickname : user.name}"></option>
+                    </select>
+                    <button type="submit" class="btn-medium btn-primary" style="padding:4px 16px; font-size:13px;">
+                        <i class="fas fa-thumbs-up"></i> Like
+                    </button>
+                </form>
+            </div>
+            <div th:if="${post.likes != null && !post.likes.isEmpty()}" style="margin-top:8px; font-size:15px; color:#1a8917;">
+                Liked by:
+                <span th:each="user, iterStat : ${post.likes}">
+                    <span th:text="${user.nickname != null ? user.nickname : user.name}"></span>
+                    <span th:if="${!iterStat.last}">, </span>
+                </span>
             </div>
         </div>
 

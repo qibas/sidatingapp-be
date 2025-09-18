@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Love Match Score - SiDating App</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sohne:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FAFAFA;
+            font-family: 'Sohne', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        .container-medium {
+            max-width: 420px;
+            margin: 40px auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.07);
+            padding: 32px 24px;
+        }
+        .form-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #242424;
+            margin-bottom: 18px;
+            text-align: center;
+        }
+        .btn-medium {
+            background: #1A8917;
+            color: white;
+            border: none;
+            border-radius: 24px;
+            padding: 8px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            transition: all 0.2s ease;
+            margin-top: 18px;
+            width: 100%;
+            justify-content: center;
+        }
+        .btn-medium:hover {
+            background: #0F730C;
+            color: white;
+            transform: translateY(-1px);
+        }
+        label {
+            font-weight: 500;
+            color: #242424;
+        }
+        select, .form-control {
+            border: 1px solid #E6E6E6;
+            border-radius: 4px;
+            padding: 8px 12px;
+            font-size: 14px;
+            background: white;
+            margin-bottom: 16px;
+        }
+        .score-value {
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: #242424;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+        .score-message {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #DC3545;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+        .match-img {
+            max-width: 100%;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            display: block;
+            margin-left: auto;
+            margin-right: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-medium">
+        <div class="form-title">Love Match Score</div>
+        <form th:action="@{/profile/match}" method="post">
+            <div class="mb-3">
+                <label for="user1Id">User 1</label>
+                <select id="user1Id" name="user1Id" class="form-select" required>
+                    <option value="" disabled selected>Pilih User 1</option>
+                    <option th:each="user : ${userProfiles}" th:value="${user.id}" th:text="${user.name + ' (' + user.nickname + ')'}"
+                        th:selected="${user1Id != null and user.id.toString().equals(user1Id.toString())}"></option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label for="user2Id">User 2</label>
+                <select id="user2Id" name="user2Id" class="form-select" required>
+                    <option value="" disabled selected>Pilih User 2</option>
+                    <option th:each="user : ${userProfiles}" th:value="${user.id}" th:text="${user.name + ' (' + user.nickname + ')'}"
+                        th:selected="${user2Id != null and user.id.toString().equals(user2Id.toString())}"></option>
+                </select>
+            </div>
+            <button type="submit" class="btn-medium">Cek Match</button>
+        </form>
+        <div th:if="${matchScore != null}">
+            <div class="score-value" th:text="${matchScore.score + '%'}">0%</div>
+            <div class="score-message" th:text="${message}">Sebatas Teman</div>
+            <img class="match-img" th:src="${imageUrl}" alt="Match Result">
+            <form th:action="@{/profile/match}" method="get">
+                <button type="submit" class="btn-medium">Coba Lagi</button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

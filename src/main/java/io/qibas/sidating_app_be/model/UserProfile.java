@@ -29,4 +29,14 @@ public class UserProfile {
     private LocalDate createdAt;
     private LocalDate updatedAt;
     private boolean isActive;
+    private Integer matchScore;
+    
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class MatchScore {
+        private int score;
+        private UserProfile userProfile;
+    }
 }

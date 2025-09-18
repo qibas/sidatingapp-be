@@ -148,21 +148,61 @@
             display: flex;
             align-items: center;
             margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 8px;
         }
 
         .user-avatar {
-            width: 24px;
-            height: 24px;
-            background: var(--medium-green);
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--medium-green), #0F730C);
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
             color: white;
-            font-size: 12px;
+            font-size: 14px;
+            font-weight: 600;
             margin-right: 8px;
+            text-transform: uppercase;
+            box-shadow: 0 2px 8px rgba(26, 137, 23, 0.3);
         }
 
+        .user-avatar:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(26, 137, 23, 0.4);
+        }
+        .likes-container {
+            display: inline-flex;
+            align-items: center;
+            background: rgba(220, 53, 69, 0.08);
+            border-radius: 16px;
+            padding: 4px 8px;
+            margin-left: auto;
+            transition: all 0.2s ease;
+        }
+
+        .likes-container:hover {
+            background: rgba(220, 53, 69, 0.12);
+            transform: scale(1.05);
+        }
+
+        .heart-icon {
+            width: 16px;
+            height: 16px;
+            margin-right: 4px;
+            transition: transform 0.2s ease;
+        }
+
+        .likes-container:hover .heart-icon {
+            transform: scale(1.2);
+        }
+
+        .likes-count {
+            font-size: 12px;
+            font-weight: 500;
+            color: #DC3545;
+        }
         .post-author {
             font-size: 13px;
             color: var(--medium-gray);
@@ -337,7 +377,11 @@
                     <div class="col-md-4">
                         <select name="userId" class="form-select">
                             <option value="">All writers</option>
-                            <!-- Options will be populated -->
+                            <option th:each="user : ${userProfiles}"
+                                    th:value="${user.id}"
+                                    th:text="${user.name + ' (' + user.nickname + ')'}"
+                                    th:selected="${selectedUser != null and user.id.equals(selectedUser)}">
+                            </option>
                         </select>
                     </div>
                     <div class="col-md-3">
@@ -356,26 +400,30 @@
         <!-- Posts Grid -->
         <div class="posts-grid" th:if="${posts != null and !posts.isEmpty()}">
             <article class="post-card" th:each="post : ${posts}">
-                <img th:src="${post.imageUrl}" 
-                     th:alt="'Post image'" 
-                     class="post-image"
-                     onerror="this.src='https://via.placeholder.com/400x200/F2F2F2/6B6B6B?text=No+Image'">
-                
+                <img th:src="${post.imageUrl}" class="post-image" onerror="this.src='https://via.placeholder.com/400x200/F2F2F2/6B6B6B?text=No+Image'">
                 <div class="post-content">
                     <div class="post-meta">
-                        <div class="user-avatar">U</div>
-                        <span class="post-author" th:text="${post.userId}">User</span>
+                        <div class="user-avatar">
+                            <span th:text="${post.userProfile != null ? post.userProfile.nickname : 'U'}">U</span>
+                        </div>
+                        <span class="post-author">
+                            <span th:text="${post.userProfile != null ? post.userProfile.name : 'User-' + post.userId}">User</span>
+                        </span>
                         <span class="post-date" th:text="${#temporals.format(post.createdAt, 'MMM dd')}">Date</span>
+                        <div class="likes-container">
+                            <svg class="heart-icon" viewBox="0 0 24 24" fill="currentColor" style="color: #DC3545;">
+                                <path d="M12,21.35L10.55,20.03C5.4,15.36 2,12.27 2,8.5 2,5.41 4.42,3 7.5,3C9.24,3 10.91,3.81 12,5.08C13.09,3.81 14.76,3 16.5,3C19.58,3 22,5.41 22,8.5C22,12.27 18.6,15.36 13.45,20.03L12,21.35Z"/>
+                            </svg>
+                            <span class="likes-count" th:text="${post.likes != null ? post.likes.size() : 0}">0</span>
+                        </div>
                     </div>
-                    
                     <div class="post-caption" th:text="${post.caption}">Post caption...</div>
-                    
                     <div class="post-actions">
                         <a th:href="@{/posts/{id}(id=${post.id})}" class="btn-action btn-view">Read</a>
                         <a th:href="@{/posts/update/{id}(id=${post.id})}" class="btn-action btn-edit">Edit</a>
-                        <a th:href="@{/posts/delete/{id}(id=${post.id})}" 
-                           class="btn-action btn-delete"
-                           onclick="return confirm('Delete this post?')">Delete</a>
+                        <form th:action="@{/posts/delete/{id}(id=${post.id})}" method="post" style="display:inline;">
+                            <button type="submit" class="btn-action btn-delete" onclick="return confirm('Delete this post?')">Delete</button>
+                        </form>
                     </div>
                 </div>
             </article>
