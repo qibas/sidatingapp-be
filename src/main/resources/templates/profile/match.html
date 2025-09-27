@@ -81,32 +81,68 @@
             margin-left: auto;
             margin-right: auto;
         }
+        .error-message {
+            color: #DC3545;
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            border-radius: 4px;
+            padding: 12px;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+        .result-section {
+            border-top: 1px solid #E6E6E6;
+            padding-top: 24px;
+            margin-top: 24px;
+        }
+        .user-names {
+            text-align: center;
+            margin-bottom: 16px;
+            color: #6b6b6b;
+            font-size: 14px;
+        }
     </style>
 </head>
 <body>
     <div class="container-medium">
         <div class="form-title">Love Match Score</div>
+        
+        <!-- Error Message -->
+        <div th:if="${errorMessage}" class="error-message">
+            <span th:text="${errorMessage}"></span>
+        </div>
+        
+        <!-- Match Form -->
         <form th:action="@{/profile/match}" method="post">
             <div class="mb-3">
                 <label for="user1Id">User 1</label>
                 <select id="user1Id" name="user1Id" class="form-select" required>
                     <option value="" disabled selected>Pilih User 1</option>
-                    <option th:each="user : ${userProfiles}" th:value="${user.id}" th:text="${user.name + ' (' + user.nickname + ')'}"
-                        th:selected="${user1Id != null and user.id.toString().equals(user1Id.toString())}"></option>
+                    <option th:each="user : ${userProfiles}" 
+                            th:value="${user.id}" 
+                            th:text="${user.name + ' (' + user.nickname + ')'}"
+                            th:selected="${user1Id != null and user.id.toString().equals(user1Id.toString())}"></option>
                 </select>
             </div>
             <div class="mb-3">
                 <label for="user2Id">User 2</label>
                 <select id="user2Id" name="user2Id" class="form-select" required>
                     <option value="" disabled selected>Pilih User 2</option>
-                    <option th:each="user : ${userProfiles}" th:value="${user.id}" th:text="${user.name + ' (' + user.nickname + ')'}"
-                        th:selected="${user2Id != null and user.id.toString().equals(user2Id.toString())}"></option>
+                    <option th:each="user : ${userProfiles}" 
+                            th:value="${user.id}" 
+                            th:text="${user.name + ' (' + user.nickname + ')'}"
+                            th:selected="${user2Id != null and user.id.toString().equals(user2Id.toString())}"></option>
                 </select>
             </div>
             <button type="submit" class="btn-medium">Cek Match</button>
         </form>
-        <div th:if="${matchScore != null}">
-            <div class="score-value" th:text="${matchScore.score + '%'}">0%</div>
+        
+        <!-- ✅ FIXED: Match Result -->
+        <div th:if="${score != null}" class="result-section">
+            <div class="user-names">
+                <span th:text="${user1.name}">User1</span> ❤️ <span th:text="${user2.name}">User2</span>
+            </div>
+            <div class="score-value" th:text="${score + '%'}">0%</div>
             <div class="score-message" th:text="${message}">Sebatas Teman</div>
             <img class="match-img" th:src="${imageUrl}" alt="Match Result">
             <form th:action="@{/profile/match}" method="get">

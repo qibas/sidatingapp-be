@@ -1,10 +1,16 @@
 package io.qibas.sidating_app_be.controller;
 
+import io.qibas.sidating_app_be.dto.user.CreateUserDto;
+import io.qibas.sidating_app_be.dto.user.ReadUserProfileDto;
+import io.qibas.sidating_app_be.dto.user.UpdateUserDto;
 import io.qibas.sidating_app_be.model.UserProfile;
 import io.qibas.sidating_app_be.service.UserProfileService;
+
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -18,40 +24,80 @@ public class UserProfileController {
     @Autowired
     private UserProfileService userProfileService;
 
-    @GetMapping
-    public String getAllProfile(Model model) {
-        List<UserProfile> userProfilesList = userProfileService.getAllUserProfile();
+    @GetMapping({"", "/"})
+    public String getAllProfile(@RequestParam(value = "search", required = false) String searchQuery, 
+                               Model model) {
+        List<ReadUserProfileDto> userProfilesList;
+        
+        if (searchQuery != null && !searchQuery.trim().isEmpty()) {
+            userProfilesList = userProfileService.searchUserProfilesByName(searchQuery);
+            model.addAttribute("searchQuery", searchQuery);
+            
+            if (userProfilesList.isEmpty()) {
+                model.addAttribute("searchMessage", "No profiles found for '" + searchQuery + "'");
+            } else {
+                model.addAttribute("searchMessage", userProfilesList.size() + " profile(s) found for '" + searchQuery + "'");
+            }
+        } else {
+            userProfilesList = userProfileService.getAllUserProfileDto();
+            model.addAttribute("searchQuery", "");
+        }
+        
         model.addAttribute("userProfiles", userProfilesList);
         return "profile/view-all";
     }
 
     @GetMapping("/{id}")
     public String getProfileById(@PathVariable UUID id, Model model) {
-        UserProfile userProfile = userProfileService.getUserProfile(id);
-        if (userProfile == null) {
+        ReadUserProfileDto userProfileDto = userProfileService.getUserProfileDto(id);
+        if (userProfileDto == null) {
             model.addAttribute("title", "Profile Not Found");
             model.addAttribute("message", "Profile with ID = " + id + " not found.");
             return "error/404";
         }
-        model.addAttribute("userProfile", userProfile);
+        model.addAttribute("userProfile", userProfileDto);
         return "profile/detail";
     }
 
+    
     @GetMapping("/create")
     public String formProfile(Model model) {
+        CreateUserDto createUserDto = new CreateUserDto();
+        createUserDto.setIsActive(true); 
+        
         model.addAttribute("isEdit", false);
-        model.addAttribute("userProfile", new UserProfile());
+        model.addAttribute("createUserDto", createUserDto);
+        model.addAttribute("updateUserDto", new UpdateUserDto());
         return "profile/form";
     }
 
+    
     @PostMapping("/create")
-    public String createProfile(@ModelAttribute UserProfile userProfile, RedirectAttributes redirectAttributes) {
-        UserProfile createdProfile = userProfileService.createUserProfile(userProfile);
-        redirectAttributes.addFlashAttribute("successMessage",
-                "Successfully create new profile with ID = " + createdProfile.getId());
-        return "redirect:/profile";
+    public String createProfile(@Valid @ModelAttribute CreateUserDto createUserDto, 
+                               BindingResult bindingResult, 
+                               Model model,
+                               RedirectAttributes redirectAttributes) {
+        
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("isEdit", false);
+            model.addAttribute("updateUserDto", new UpdateUserDto()); // ← Add dummy untuk error case
+            return "profile/form";
+        }
+        
+        try {
+            UserProfile createdProfile = userProfileService.createUserProfile(createUserDto);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Successfully created new profile with ID = " + createdProfile.getId());
+            return "redirect:/profile";
+        } catch (Exception e) {
+            model.addAttribute("isEdit", false);
+            model.addAttribute("updateUserDto", new UpdateUserDto()); // ← Add dummy untuk error case
+            model.addAttribute("errorMessage", "Error creating profile: " + e.getMessage());
+            return "profile/form";
+        }
     }
 
+    
     @GetMapping("/update/{id}")
     public String formEditProfile(@PathVariable UUID id, Model model) {
         UserProfile userProfile = userProfileService.getUserProfile(id);
@@ -60,93 +106,117 @@ public class UserProfileController {
             model.addAttribute("message", "Profile with ID = " + id + " not found.");
             return "error/404";
         }
+        
+        UpdateUserDto updateUserDto = UpdateUserDto.builder()
+                .id(userProfile.getId())
+                .name(userProfile.getName())
+                .nickname(userProfile.getNickname())
+                .email(userProfile.getEmail())
+                .phoneNumber(userProfile.getPhoneNumber())
+                .birthdate(userProfile.getBirthdate())
+                .gender(userProfile.getGender())
+                .location(userProfile.getLocation())
+                .bio(userProfile.getBio())
+                .hobbies(userProfile.getHobbies())
+                .interests(userProfile.getInterests())
+                .isActive(true)
+                .build();
+        
         model.addAttribute("isEdit", true);
-        model.addAttribute("userProfile", userProfile);
+        model.addAttribute("updateUserDto", updateUserDto);
+        model.addAttribute("createUserDto", new CreateUserDto()); // ← Add dummy object untuk avoid error
         model.addAttribute("profileId", id);
         return "profile/form";
     }
 
+
     @PostMapping("/update/{id}")
     public String updateProfile(@PathVariable UUID id,
-                                @ModelAttribute UserProfile updatedProfile,
-                                RedirectAttributes redirectAttributes) {
-        UserProfile userProfile = userProfileService.updateUserProfile(updatedProfile);
-        if (userProfile == null) {
-            redirectAttributes.addFlashAttribute("errorMessage",
-                    "Profile with ID = " + id + " not found.");
-        } else {
-            redirectAttributes.addFlashAttribute("successMessage",
-                    "Successfully update profile with ID = " + id);
+                               @Valid @ModelAttribute UpdateUserDto updateUserDto,
+                               BindingResult bindingResult,
+                               Model model,
+                               RedirectAttributes redirectAttributes) {
+        
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("isEdit", true);
+            model.addAttribute("createUserDto", new CreateUserDto()); // ← Add dummy untuk error case
+            model.addAttribute("profileId", id);
+            return "profile/form";
         }
-        return "redirect:/profile";
+        
+        try {
+            updateUserDto.setId(id);
+            UserProfile updatedProfile = userProfileService.updateUserProfile(updateUserDto);
+            
+            if (updatedProfile == null) {
+                redirectAttributes.addFlashAttribute("errorMessage",
+                        "Profile with ID = " + id + " not found.");
+            } else {
+                redirectAttributes.addFlashAttribute("successMessage",
+                        "Successfully updated profile with ID = " + id);
+            }
+            return "redirect:/profile";
+        } catch (Exception e) {
+            model.addAttribute("isEdit", true);
+            model.addAttribute("createUserDto", new CreateUserDto()); // ← Add dummy untuk error case
+            model.addAttribute("profileId", id);
+            model.addAttribute("errorMessage", "Error updating profile: " + e.getMessage());
+            return "profile/form";
+        }
     }
 
     @PostMapping("/delete/{id}")
     public String deleteProfile(@PathVariable UUID id, RedirectAttributes redirectAttributes) {
-        UserProfile removed = userProfileService.deleteProfile(id);
-        if (removed != null) {
+        UserProfile deletedProfile = userProfileService.deleteProfile(id);
+        if (deletedProfile != null) {
             redirectAttributes.addFlashAttribute("successMessage",
-                    "Successfully delete profile with ID = " + id);
+                    "Successfully deleted profile with ID = " + id);
         } else {
             redirectAttributes.addFlashAttribute("errorMessage",
                     "Profile with ID = " + id + " not found.");
         }
-            
         return "redirect:/profile";
     }
 
+   
     @GetMapping("/match")
-    public String showMatchForm(Model model) {
-        model.addAttribute("userProfiles", userProfileService.getAllUserProfile());
+    public String matchForm(Model model) {
+        List<UserProfile> userProfiles = userProfileService.getAllUserProfile();
+        model.addAttribute("userProfiles", userProfiles);
         return "profile/match";
     }
-    
+
     @PostMapping("/match")
-    public String calculateMatchScore(@RequestParam("user1Id") String user1Id,
-                                  @RequestParam("user2Id") String user2Id,
-                                  Model model) {
-        UserProfile user1 = userProfileService.getUserProfile(UUID.fromString(user1Id));
-        UserProfile user2 = userProfileService.getUserProfile(UUID.fromString(user2Id));
-
-        // Logic match score
-        int score = 0;
-        if (user1 != null && user2 != null) {
-            boolean sameGender = user1.getGender().equalsIgnoreCase(user2.getGender());
-            java.util.Random rand = new java.util.Random();
-            if (sameGender) {
-                score = rand.nextInt(50); // 0..49
-            } else {
-                score = 50 + rand.nextInt(51); // 50..100
-            }
+    public String matchScore(@RequestParam UUID user1Id, 
+                        @RequestParam UUID user2Id, 
+                        Model model) {
+        List<UserProfile> userProfiles = userProfileService.getAllUserProfile();
+        model.addAttribute("userProfiles", userProfiles);
+        
+        if (user1Id.equals(user2Id)) {
+            model.addAttribute("errorMessage", "Please select two different users for matching.");
+            return "profile/match";
         }
-        UserProfile.MatchScore matchScore = UserProfile.MatchScore.builder()
-                .score(score)
-                .userProfile(user2)
-                .build();
-
-        String message = "";
-        String imageUrl = "";
-        if (score <= 50) {
-            message = "Sebatas Teman";
-            imageUrl = "https://image.idntimes.com/post/20250707/1000267415_0946f347-af1f-4e17-99fd-ac4c6d8f0b33.jpg";
-        } else if (score <= 70) {
-            message = "Teman Sejati";
-            imageUrl = "https://pbs.twimg.com/media/FddMGmGVIAA1TZK.jpg";
-        } else if (score <= 90) {
-            message = "Cocok!";
-            imageUrl = "https://i.pinimg.com/736x/ce/a8/9f/cea89fdbabc6429cc0cf192245ad75a5.jpg";
-        } else {
-            message = "Cinta Abadi";
-            imageUrl = "https://i.pinimg.com/originals/7c/1e/8f/7c1e8f3a5d1f0b2f0d6e4a5b3e2c9f4b.jpg";
+        
+        Integer score = userProfileService.generateMatchScore(user1Id, user2Id);
+        if (score == null || score == 0) {
+            model.addAttribute("errorMessage", "One or both users not found.");
+            return "profile/match";
         }
-
-        model.addAttribute("matchScore", matchScore);
-        model.addAttribute("message", message);
-        model.addAttribute("imageUrl", imageUrl);
-        model.addAttribute("userProfiles", userProfileService.getAllUserProfile());
+        
+        UserProfile userProfile1 = userProfileService.getUserProfile(user1Id);
+        UserProfile userProfile2 = userProfileService.getUserProfile(user2Id);
+        
+        model.addAttribute("user1", userProfile1);
+        model.addAttribute("user2", userProfile2);
+        model.addAttribute("score", score);
+        model.addAttribute("message", userProfileService.getMatchMessage(score));
+        model.addAttribute("imageUrl", userProfileService.getMatchImage(score)); 
+        
+        // Add selected user IDs back to template for form persistence
         model.addAttribute("user1Id", user1Id);
         model.addAttribute("user2Id", user2Id);
-
+        
         return "profile/match";
     }
 }

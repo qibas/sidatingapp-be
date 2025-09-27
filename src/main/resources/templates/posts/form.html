@@ -211,13 +211,13 @@
             <p class="form-subtitle">Share your thoughts and connect with others</p>
         </div>
 
-        <form th:action="@{${isEdit} ? '/posts/update/' + ${post.id} : '/posts/create'}"
-              th:object="${post}" method="post">
+        <!-- Create Form -->
+        <form th:if="${!isEdit}" th:action="@{/posts/create}" th:object="${createPostDto}" method="post">
             
             <!-- Dropdown User -->
             <div class="form-group">
-                <label class="form-label" for="userId">Author</label>
-                <select class="form-select" id="userId" th:field="*{userId}" required>
+                <label class="form-label" for="userProfileId">Author</label>
+                <select class="form-select" id="userProfileId" th:field="*{userProfileId}" required>
                     <option value="">-- Select User --</option>
                     <option th:each="profile : ${userProfiles}"
                             th:value="${profile.id}"
@@ -236,12 +236,52 @@
                 <p class="help-text">Paste a link to an image to make your story more engaging.</p>
             </div>
 
-            <!-- Image Preview -->
-            <div class="preview-section" id="imagePreview">
-                <img th:if="*{imageUrl}" th:src="*{imageUrl}" alt="Preview" class="preview-image">
-                <div th:if="*{imageUrl} == null" class="preview-placeholder">
-                    Image preview will appear here.
-                </div>
+            <!-- Caption -->
+            <div class="form-group">
+                <label class="form-label" for="caption">Your Story</label>
+                <textarea class="form-control story-textarea"
+                          id="caption"
+                          th:field="*{caption}"
+                          placeholder="Write your story here..."
+                          maxlength="1000"></textarea>
+                <div class="char-counter" id="charCounter">0 / 1000</div>
+            </div>
+
+            <!-- Actions -->
+            <div class="form-actions">
+                <button type="submit" class="btn-medium btn-primary">
+                    <i class="fa fa-save"></i> Create Story
+                </button>
+                <a href="/posts" class="btn-medium">
+                    <i class="fa fa-arrow-left"></i> Cancel
+                </a>
+            </div>
+        </form>
+
+        <!-- Update Form -->
+        <form th:if="${isEdit}" th:action="@{'/posts/update/' + ${postId}}" th:object="${updatePostDto}" method="post">
+            
+            <!-- Dropdown User -->
+            <div class="form-group">
+                <label class="form-label" for="userProfileId">Author</label>
+                <select class="form-select" id="userProfileId" th:field="*{userProfileId}" required>
+                    <option value="">-- Select User --</option>
+                    <option th:each="profile : ${userProfiles}"
+                            th:value="${profile.id}"
+                            th:text="${profile.nickname} + ' (' + ${profile.name} + ')'"
+                            th:selected="${profile.id == updatePostDto.userProfileId}">
+                    </option>
+                </select>
+                <p class="help-text">Choose which user is creating this story.</p>
+            </div>
+
+            <!-- Image URL -->
+            <div class="form-group">
+                <label class="form-label" for="imageUrl">Image URL</label>
+                <input type="url" class="form-control" id="imageUrl"
+                       placeholder="https://example.com/image.jpg"
+                       th:field="*{imageUrl}">
+                <p class="help-text">Paste a link to an image to make your story more engaging.</p>
             </div>
 
             <!-- Caption -->
@@ -258,7 +298,7 @@
             <!-- Actions -->
             <div class="form-actions">
                 <button type="submit" class="btn-medium btn-primary">
-                    <i class="fa fa-save"></i> Save
+                    <i class="fa fa-save"></i> Update Story
                 </button>
                 <a href="/posts" class="btn-medium">
                     <i class="fa fa-arrow-left"></i> Cancel

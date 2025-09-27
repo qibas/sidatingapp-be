@@ -1,126 +1,109 @@
 package io.qibas.sidating_app_be.service;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.UUID;
 import java.util.List;
-import java.util.Optional;  
+import java.util.Optional;
+import java.util.stream.Collectors;
 
+import io.qibas.sidating_app_be.dto.post.CreatePostDto;
+import io.qibas.sidating_app_be.dto.post.ReadPostDto;
+import io.qibas.sidating_app_be.dto.post.UpdatePostDto;
 import io.qibas.sidating_app_be.model.Post;
 import io.qibas.sidating_app_be.model.UserProfile;
+import io.qibas.sidating_app_be.repository.PostRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
 @Service
 public class PostServiceImpl implements PostService {
-    private final UserProfileService userProfileService;
-
-    // Dependency Injection via constructor
-    public PostServiceImpl(UserProfileService userProfileService) {
-        this.userProfileService = userProfileService;
-    }
-
-    private final List<Post> postDB = new ArrayList<>();
+    
+    @Autowired
+    private PostRepository postRepository;
+    
+    @Autowired
+    private UserProfileService userProfileService;
 
     @Override
-    public Post createPost(Post post) {
-        if (post.getUserId() == null) {
-            System.out.println("ERROR: userId is null");
+    public Post createPost(CreatePostDto createPostDto) {
+        UserProfile userProfile = userProfileService.getUserProfile(createPostDto.getUserProfileId());
+        if (userProfile == null) {
+            System.out.println("ERROR: userProfile not found for userProfileId " + createPostDto.getUserProfileId());
             return null;
         }
-        Optional<UserProfile> userProfileOpt = userProfileService.getAllUserProfile()
-                .stream()
-                .filter(up -> up.getId().equals(post.getUserId()))
-                .findFirst();
 
-        // Validasi: Pastikan userProfile ada
-        if (userProfileOpt.isEmpty()) {
-            System.out.println("ERROR: userProfile not found for userId " + post.getUserId());
-           return null;
-        }
+        Post post = Post.builder()
+                .id(UUID.randomUUID())
+                .userProfileId(createPostDto.getUserProfileId())
+                .userProfile(userProfile)
+                .imageUrl(createPostDto.getImageUrl())
+                .caption(createPostDto.getCaption())
+                .createdAt(LocalDateTime.now())
+                .isActive(true)
+                .build();
 
-        post.setUserProfile(userProfileOpt.get());
-        post.setId(UUID.randomUUID());
-        post.setCreatedAt(LocalDateTime.now());
-        postDB.add(post);
-        return post;
+        return postRepository.save(post);
     }
 
     @Override
-    public List<Post> getAllPosts(UUID userId, String sort) {
-        List<Post> filteredPosts = new ArrayList<>(postDB);
-
-        if (userId != null) {
-            filteredPosts = filteredPosts.stream()
-                .filter(p -> p.getUserProfile() != null && p.getUserProfile().getId().equals(userId))
-                .toList();
+    public List<Post> getAllPosts(UUID userProfileId, String sort) {
+        if (userProfileId != null) {
+            return postRepository.findByUserProfileIdNotDeletedWithSort(userProfileId, sort);
+        } else {
+            return postRepository.findAllNotDeletedWithSort(sort);
         }
-
-        filteredPosts = filteredPosts.stream()
-            .sorted((p1, p2) -> {
-                if ("asc".equalsIgnoreCase(sort)) {
-                    return p1.getCreatedAt().compareTo(p2.getCreatedAt());
-                } else {
-                    return p2.getCreatedAt().compareTo(p1.getCreatedAt());
-                }
-            })
-            .toList();
-            
-        return filteredPosts;
     }
 
     @Override
     public Post getPost(UUID id) {
-        for (Post post : postDB) {
-            if (id.equals(post.getId())) {
-                return post;
-            }
-        }
-        return null;
+        return postRepository.findByIdNotDeleted(id).orElse(null); // Only non-deleted posts
     }
 
     @Override
-    public Post updatePost(Post updatedPost) {
-        for (int i = 0; i < postDB.size(); i++) {
-            if (updatedPost.getId().equals(postDB.get(i).getId())) {
-                Optional<UserProfile> optionalUserProfile = userProfileService.getAllUserProfile().stream()
-                    .filter(user -> user.getId().equals(updatedPost.getUserId()))
-                    .findFirst();
-
-                if (optionalUserProfile.isEmpty()) {
-                    return null;
-                }
-                
-                updatedPost.setUserProfile(optionalUserProfile.get());
-                updatedPost.setId(updatedPost.getId());
-                updatedPost.setCreatedAt(postDB.get(i).getCreatedAt());
-                postDB.set(i, updatedPost);
-
-                return updatedPost;
-            }
+    public Post updatePost(UpdatePostDto updatePostDto) {
+        Optional<Post> existingPostOpt = postRepository.findByIdNotDeleted(updatePostDto.getId());
+        if (existingPostOpt.isEmpty()) {
+            return null;
         }
-        return null;
+
+        UserProfile userProfile = userProfileService.getUserProfile(updatePostDto.getUserProfileId());
+        if (userProfile == null) {
+            return null;
+        }
+
+        Post existingPost = existingPostOpt.get();
+        existingPost.setUserProfileId(updatePostDto.getUserProfileId());
+        existingPost.setUserProfile(userProfile);
+        existingPost.setImageUrl(updatePostDto.getImageUrl());
+        existingPost.setCaption(updatePostDto.getCaption());
+        existingPost.setUpdatedAt(LocalDateTime.now());
+
+        return postRepository.save(existingPost);
     }
 
     @Override
     public Post deletePost(UUID id) {
-        for (Post post : postDB) {
-            if (id.equals(post.getId())) {
-                Post deletedPost = post;
-                postDB.remove(post);
-                return deletedPost;
-            }
+        Optional<Post> postOpt = postRepository.findByIdNotDeleted(id);
+        if (postOpt.isEmpty()) {
+            return null;
         }
-        return null;
+        
+        Post post = postOpt.get();
+        
+        post.setDeletedAt(LocalDateTime.now());
+        return postRepository.save(post);
     }
 
     @Override
-    public Post likedPost(UUID postId, UUID userId) {
+    public Post likedPost(UUID postId, UUID userProfileId) {
         Post post = getPost(postId);
         if (post == null) {
-            return null; // Post not found
+            return null;
         }
 
-       
-        UserProfile user = userProfileService.getUserProfile(userId);
+        UserProfile user = userProfileService.getUserProfile(userProfileId);
         if (user == null) {
             return null;
         }
@@ -130,15 +113,94 @@ public class PostServiceImpl implements PostService {
         }
 
         boolean alreadyLiked = post.getLikes().stream()
-                .anyMatch(u -> u.getId().equals(userId));
-                
+                .anyMatch(u -> u.getId().equals(userProfileId));
+
         if (!alreadyLiked) {
-            post.getLikes().add(user); // Like
+            post.getLikes().add(user);
         } else {
-            post.getLikes().removeIf(u -> u.getId().equals(userId)); // Unlike
+            post.getLikes().removeIf(u -> u.getId().equals(userProfileId));
         }
 
-        return post;
+        return postRepository.save(post);
     }
 
+    @Override
+    public List<ReadPostDto> getAllPostsDto(UUID userProfileId, String sort) {
+        List<Post> posts;
+        if (userProfileId != null) {
+            posts = postRepository.findByUserProfileIdNotDeletedWithSort(userProfileId, sort);
+        } else {
+            posts = postRepository.findAllNotDeletedWithSort(sort);
+        }
+        
+        return posts.stream()
+                .map(this::mapToReadPostDto)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public ReadPostDto getPostDto(UUID id) {
+        Post post = postRepository.findByIdNotDeleted(id).orElse(null);
+        if (post == null) {
+            return null;
+        }
+        return mapToReadPostDto(post);
+    }
+
+    // Helper method to map Post to ReadPostDto
+    private ReadPostDto mapToReadPostDto(Post post) {
+        int likeCount = post.getLikes() != null ? post.getLikes().size() : 0;
+        String timeAgo = calculateTimeAgo(post.getCreatedAt());
+        String userProfileName = post.getUserProfile() != null ? 
+                post.getUserProfile().getName() : "Unknown User";
+        
+        List<String> likesUsernames = new ArrayList<>();
+        if (post.getLikes() != null) {
+            likesUsernames = post.getLikes().stream()
+                    .map(user -> user.getNickname() != null ? user.getNickname() : user.getName())
+                    .collect(Collectors.toList());
+        }
+
+        return ReadPostDto.builder()
+                .id(post.getId())
+                .userProfileId(post.getUserProfileId())
+                .userProfileName(userProfileName)
+                .imageUrl(post.getImageUrl())
+                .caption(post.getCaption())
+                .createdAt(post.getCreatedAt())
+                .likes(likesUsernames)
+                .likeCount(likeCount)
+                .timeAgo(timeAgo)
+                .build();
+    }
+
+    // Calculate time ago from createdAt
+    private String calculateTimeAgo(LocalDateTime createdAt) {
+        if (createdAt == null) {
+            return "Unknown";
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        
+        long minutes = ChronoUnit.MINUTES.between(createdAt, now);
+        long hours = ChronoUnit.HOURS.between(createdAt, now);
+        long days = ChronoUnit.DAYS.between(createdAt, now);
+        long weeks = days / 7;
+        long months = days / 30;
+        long years = days / 365;
+
+        if (minutes < 60) {
+            return "Just now";
+        } else if (hours < 24) {
+            return hours + (hours == 1 ? " hour ago" : " hours ago");
+        } else if (days < 7) {
+            return days + (days == 1 ? " day ago" : " days ago");
+        } else if (weeks < 4) {
+            return weeks + (weeks == 1 ? " week ago" : " weeks ago");
+        } else if (months < 12) {
+            return months + (months == 1 ? " month ago" : " months ago");
+        } else {
+            return years + (years == 1 ? " year ago" : " years ago");
+        }
+    }
 }
