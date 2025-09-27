@@ -17,37 +17,84 @@
         a { display: inline-block; margin-top: 10px; text-decoration: none;
             background: #007bff; color: #fff; padding: 6px 12px; border-radius: 4px; }
         a:hover { background: #0056b3; }
+        .error-message { color: #dc3545; font-size: 0.875rem; margin-top: 5px; }
+        .is-invalid { border-color: #dc3545; }
     </style>
 </head>
 <body>
 <div class="container">
-    <form th:action="${isEdit ? '/profile/update/'+ profileId : '/profile/create'}" method="post" th:object="${userProfile}">
-        <h1 th:text="${isEdit} ? 'Update Profile' : 'Create Profile'">Form Profile</h1>
+    <!-- Error Message -->
+    <div th:if="${errorMessage}" style="color: #dc3545; text-align: center; margin-bottom: 15px;">
+        <span th:text="${errorMessage}"></span>
+    </div>
+
+    <!-- CREATE FORM -->
+    <form th:if="${!isEdit}" 
+          th:action="@{/profile/create}" 
+          method="post" 
+          th:object="${createUserDto}">
         
+        <h1>Create Profile</h1>
 
         <label>Name</label>
-        <input type="text" th:field="*{name}" required/>
+        <input type="text" 
+               th:field="*{name}" 
+               th:classappend="${#fields.hasErrors('name')} ? 'is-invalid' : ''" 
+               required/>
+        <div th:if="${#fields.hasErrors('name')}" class="error-message">
+            <div th:each="error : ${#fields.errors('name')}" th:text="${error}"></div>
+        </div>
 
         <label>Nickname</label>
-        <input type="text" th:field="*{nickname}" required/>
+        <input type="text" 
+               th:field="*{nickname}" 
+               th:classappend="${#fields.hasErrors('nickname')} ? 'is-invalid' : ''" 
+               required/>
+        <div th:if="${#fields.hasErrors('nickname')}" class="error-message">
+            <div th:each="error : ${#fields.errors('nickname')}" th:text="${error}"></div>
+        </div>
 
         <label>Email</label>
-        <input type="email" th:field="*{email}" required/>
+        <input type="email" 
+               th:field="*{email}" 
+               th:classappend="${#fields.hasErrors('email')} ? 'is-invalid' : ''" 
+               required/>
+        <div th:if="${#fields.hasErrors('email')}" class="error-message">
+            <div th:each="error : ${#fields.errors('email')}" th:text="${error}"></div>
+        </div>
 
         <label>Phone Number</label>
-        <input type="text" th:field="*{phoneNumber}" required/>
+        <input type="text" 
+               th:field="*{phoneNumber}" 
+               th:classappend="${#fields.hasErrors('phoneNumber')} ? 'is-invalid' : ''" 
+               required/>
+        <div th:if="${#fields.hasErrors('phoneNumber')}" class="error-message">
+            <div th:each="error : ${#fields.errors('phoneNumber')}" th:text="${error}"></div>
+        </div>
 
         <label>Location</label>
         <input type="text" th:field="*{location}"/>
 
         <label>Gender</label>
-        <select th:field="*{gender}">
+        <select th:field="*{gender}" 
+                th:classappend="${#fields.hasErrors('gender')} ? 'is-invalid' : ''" 
+                required>
+            <option value="">Select Gender</option>
             <option value="MALE">Male</option>
             <option value="FEMALE">Female</option>
         </select>
+        <div th:if="${#fields.hasErrors('gender')}" class="error-message">
+            <div th:each="error : ${#fields.errors('gender')}" th:text="${error}"></div>
+        </div>
 
         <label>Birthdate</label>
-        <input type="date" th:field="*{birthdate}"/>
+        <input type="date" 
+               th:field="*{birthdate}" 
+               th:classappend="${#fields.hasErrors('birthdate')} ? 'is-invalid' : ''" 
+               required/>
+        <div th:if="${#fields.hasErrors('birthdate')}" class="error-message">
+            <div th:each="error : ${#fields.errors('birthdate')}" th:text="${error}"></div>
+        </div>
 
         <label>Hobbies</label>
         <input type="text" th:field="*{hobbies}"/>
@@ -57,6 +104,91 @@
 
         <label>Bio</label>
         <textarea th:field="*{bio}" rows="3"></textarea>
+
+        <!-- Hidden field untuk isActive -->
+        <input type="hidden" th:field="*{isActive}"/>
+
+        <button type="submit">Save</button>
+    </form>
+
+    <!-- EDIT FORM -->
+    <form th:if="${isEdit}" 
+          th:action="@{'/profile/update/' + ${profileId}}" 
+          method="post" 
+          th:object="${updateUserDto}">
+        
+        <h1>Update Profile</h1>
+
+        <label>Name</label>
+        <input type="text" 
+               th:field="*{name}" 
+               th:classappend="${#fields.hasErrors('name')} ? 'is-invalid' : ''" 
+               required/>
+        <div th:if="${#fields.hasErrors('name')}" class="error-message">
+            <div th:each="error : ${#fields.errors('name')}" th:text="${error}"></div>
+        </div>
+
+        <label>Nickname</label>
+        <input type="text" 
+               th:field="*{nickname}" 
+               th:classappend="${#fields.hasErrors('nickname')} ? 'is-invalid' : ''" 
+               required/>
+        <div th:if="${#fields.hasErrors('nickname')}" class="error-message">
+            <div th:each="error : ${#fields.errors('nickname')}" th:text="${error}"></div>
+        </div>
+
+        <label>Email</label>
+        <input type="email" 
+               th:field="*{email}" 
+               th:classappend="${#fields.hasErrors('email')} ? 'is-invalid' : ''" 
+               required/>
+        <div th:if="${#fields.hasErrors('email')}" class="error-message">
+            <div th:each="error : ${#fields.errors('email')}" th:text="${error}"></div>
+        </div>
+
+        <label>Phone Number</label>
+        <input type="text" 
+               th:field="*{phoneNumber}" 
+               th:classappend="${#fields.hasErrors('phoneNumber')} ? 'is-invalid' : ''" 
+               required/>
+        <div th:if="${#fields.hasErrors('phoneNumber')}" class="error-message">
+            <div th:each="error : ${#fields.errors('phoneNumber')}" th:text="${error}"></div>
+        </div>
+
+        <label>Location</label>
+        <input type="text" th:field="*{location}"/>
+
+        <label>Gender</label>
+        <select th:field="*{gender}" 
+                th:classappend="${#fields.hasErrors('gender')} ? 'is-invalid' : ''" 
+                required>
+            <option value="">Select Gender</option>
+            <option value="MALE">Male</option>
+            <option value="FEMALE">Female</option>
+        </select>
+        <div th:if="${#fields.hasErrors('gender')}" class="error-message">
+            <div th:each="error : ${#fields.errors('gender')}" th:text="${error}"></div>
+        </div>
+
+        <label>Birthdate</label>
+        <input type="date" 
+               th:field="*{birthdate}" 
+               th:classappend="${#fields.hasErrors('birthdate')} ? 'is-invalid' : ''" 
+               required/>
+        <div th:if="${#fields.hasErrors('birthdate')}" class="error-message">
+            <div th:each="error : ${#fields.errors('birthdate')}" th:text="${error}"></div>
+        </div>
+
+        <label>Hobbies</label>
+        <input type="text" th:field="*{hobbies}"/>
+
+        <label>Interests</label>
+        <input type="text" th:field="*{interests}"/>
+
+        <label>Bio</label>
+        <textarea th:field="*{bio}" rows="3"></textarea>
+
+        <input type="hidden" th:field="*{isActive}"/>
 
         <button type="submit">Save</button>
     </form>
