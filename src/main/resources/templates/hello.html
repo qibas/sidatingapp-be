@@ -311,6 +311,10 @@
 
     <!-- Main Container -->
     <div class="container">
+        <!-- Success/Error Message -->
+        <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}" style="margin-bottom:24px;"></div>
+        <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}" style="margin-bottom:24px;"></div>
+
         <!-- Hero Section -->
         <section class="hero-section fade-in-up">
             <h1 class="hero-title" th:text="${message}">Welcome to SiDating</h1>
@@ -321,10 +325,10 @@
         <section class="info-section fade-in-up delay-1">
             <h2 class="info-title">
                 <i class="fas fa-heart"></i>
-                Spring Boot MVC with Thymeleaf
+                <span th:text="${title}">Spring Boot MVC with Thymeleaf</span>
             </h2>
             <div class="info-content">
-                <p>This is a modern demonstration of Spring Boot MVC with Thymeleaf templating, designed with Medium's elegant and minimalist aesthetic. Experience clean typography, thoughtful spacing, and intuitive navigation.</p>
+                <p th:text="${message}">This is a modern demonstration of Spring Boot MVC with Thymeleaf templating, designed with Medium's elegant and minimalist aesthetic. Experience clean typography, thoughtful spacing, and intuitive navigation.</p>
             </div>
         </section>
 

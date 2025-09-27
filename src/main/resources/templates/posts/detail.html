@@ -108,22 +108,12 @@
             margin-bottom: 48px;
         }
         
-        .article-content p {
-            margin-bottom: 24px;
-        }
-        
-        .article-actions {
-            padding: 24px 0;
-            border-top: 1px solid var(--medium-border);
-            border-bottom: 1px solid var(--medium-border);
-            margin-bottom: 48px;
-        }
-        
-        .action-buttons {
-            display: flex;
-            gap: 16px;
-            justify-content: center;
-            flex-wrap: wrap;
+        .likes-section {
+            background-color: var(--medium-light-gray);
+            padding: 20px;
+            border-radius: 8px;
+            margin: 24px 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
         
         .btn-medium {
@@ -167,29 +157,6 @@
             color: white;
         }
         
-        .post-info {
-            background-color: var(--medium-light-gray);
-            padding: 24px;
-            border-radius: 8px;
-            margin-bottom: 32px;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }
-        
-        .post-info h6 {
-            color: var(--medium-gray);
-            font-size: 14px;
-            font-weight: 500;
-            margin-bottom: 8px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        
-        .post-info p {
-            font-size: 14px;
-            color: var(--medium-dark);
-            margin: 0;
-        }
-        
         .back-link {
             color: var(--medium-gray);
             text-decoration: none;
@@ -203,6 +170,14 @@
         
         .back-link:hover {
             color: var(--medium-dark);
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 32px;
         }
         
         @media (max-width: 768px) {
@@ -255,14 +230,15 @@
         <div class="article-meta">
             <div class="author-info">
                 <div class="author-avatar">
-                    <i class="fas fa-user"></i>
+                    <span th:text="${post.userProfileName != null ? post.userProfileName.substring(0,1).toUpperCase() : 'U'}">U</span>
                 </div>
                 <div class="author-details">
-                    <h4>User ID: <span th:text="${post.userId}">User ID</span></h4>
-                    <div class="post-date" th:text="${#temporals.format(post.createdAt, 'MMM dd, yyyy')} + ' · ' + ${#temporals.format(post.createdAt, 'HH:mm')}">
-                        Published Date
-                    </div>
+                    <h4>
+                        <span th:text="${post.userProfileName}">User Name</span> <!-- ← Use DTO field -->
+                    </h4>
+                    <div class="post-date" th:text="${post.timeAgo}">Time ago</div> <!-- ← Use DTO field -->
                 </div>
+
             </div>
         </div>
 
@@ -280,42 +256,67 @@
             <p th:text="${post.caption}">Full caption content goes here...</p>
         </div>
 
-        <!-- Post Information -->
-        <div class="post-info">
-            <div class="row">
+        <!-- Likes Section -->
+        <div class="likes-section">
+            <div class="row align-items-center">
                 <div class="col-md-6">
-                    <h6>Post ID</h6>
-                    <p th:text="${post.id}">Post ID</p>
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-heart me-2" style="color:#DC3545; font-size: 18px;"></i>
+                        <span style="font-size: 16px; font-weight: 500;" th:text="${post.likeCount}">0</span> <!-- ← Use DTO field -->
+                        <span style="font-size: 14px; color: var(--medium-gray); margin-left: 4px;">
+                            <span th:text="${post.likeCount == 1 ? 'Like' : 'Likes'}">Likes</span>
+                        </span>
+                    </div>
+                    
+                    <!-- Show who liked -->
+                    <div th:if="${post.likes != null && !post.likes.isEmpty()}" 
+                         style="margin-top: 8px; font-size: 14px; color: var(--medium-gray);">
+                        Liked by:
+                        <span th:each="username, iterStat : ${post.likes}">
+                            <span th:text="${username}"></span> <!-- ← Use DTO field (list of usernames) -->
+                            <span th:if="${!iterStat.last}">, </span>
+                        </span>
+                    </div>
                 </div>
+                
                 <div class="col-md-6">
-                    <h6>Created At</h6>
-                    <p th:text="${#temporals.format(post.createdAt, 'EEEE, MMMM dd, yyyy HH:mm')}">Creation date</p>
+                    <!-- Like button form -->
+                    <form th:action="@{/posts/like/{id}(id=${post.id})}" method="post" class="d-flex align-items-center">
+                        <select name="userProfileId" class="form-select me-2" style="max-width: 180px;" required>
+                            <option value="" disabled selected>Choose User</option>
+                            <option th:each="user : ${userProfiles}" 
+                                    th:value="${user.id}" 
+                                    th:text="${user.nickname != null ? user.nickname : user.name}"></option>
+                        </select>
+                        <button type="submit" class="btn-medium btn-primary">
+                            <i class="fas fa-thumbs-up me-1"></i> Like
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>
 
         <!-- Article Actions -->
-        <div class="article-actions">
-            <div class="action-buttons">
-                <a th:href="@{/posts/update/{id}(id=${post.id})}" class="btn-medium btn-primary">
-                    <i class="fas fa-edit me-2"></i>Edit Story
-                </a>
-                
-                <a th:href="@{/posts/delete/{id}(id=${post.id})}" 
-                   class="btn-medium btn-danger"
-                   onclick="return confirm('Are you sure you want to delete this story? This action cannot be undone.')">
+        <div class="action-buttons">
+            <a th:href="@{/posts/update/{id}(id=${post.id})}" class="btn-medium btn-primary">
+                <i class="fas fa-edit me-2"></i>Edit Story
+            </a>
+            
+            <form th:action="@{/posts/delete/{id}(id=${post.id})}" method="post" style="display:inline;">
+                <button type="submit" class="btn-medium btn-danger"
+                        onclick="return confirm('Are you sure you want to delete this story? This action cannot be undone.')">
                     <i class="fas fa-trash me-2"></i>Delete Story
-                </a>
-                
-                <a href="/posts" class="btn-medium">
-                    <i class="fas fa-list me-2"></i>All Stories
-                </a>
-            </div>
+                </button>
+            </form>
+            
+            <a href="/posts" class="btn-medium">
+                <i class="fas fa-list me-2"></i>All Stories
+            </a>
         </div>
 
         <!-- Related Actions -->
-        <div class="text-center">
-            <p class="text-muted mb-3">Want to share your own story?</p>
+        <div class="text-center" style="margin-top: 48px;">
+            <p style="color: var(--medium-gray); margin-bottom: 16px;">Want to share your own story?</p>
             <a href="/posts/create" class="btn-medium btn-primary">
                 <i class="fas fa-plus me-2"></i>Write a Story
             </a>
