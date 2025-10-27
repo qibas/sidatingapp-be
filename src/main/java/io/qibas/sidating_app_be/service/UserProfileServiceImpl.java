@@ -8,19 +8,23 @@ import io.qibas.sidating_app_be.repository.UserProfileRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
+
 import java.util.List;
-import java.util.Random;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
-
 @Service
 public class UserProfileServiceImpl implements UserProfileService {
 
     @Autowired
     private UserProfileRepository userProfileRepository;
+
+
 
     @Override
     public UserProfile createUserProfile(CreateUserDto dto) {
@@ -36,7 +40,7 @@ public class UserProfileServiceImpl implements UserProfileService {
                 .email(dto.getEmail())
                 .phoneNumber(dto.getPhoneNumber())
                 .interests(dto.getInterests())
-                .isActive(dto.getIsActive())
+                .isActive(dto.getIsActive() != null ? dto.getIsActive() : true) 
                 .build();
 
         return userProfileRepository.save(userProfile);
@@ -44,22 +48,68 @@ public class UserProfileServiceImpl implements UserProfileService {
 
     @Override
     public List<UserProfile> getAllUserProfile() {
-        return userProfileRepository.findAllNotDeleted(); 
+        return userProfileRepository.findAllActive(); // ✅ Sesuaikan dengan repository baru
+    }
+
+    @Override
+    public List<ReadUserProfileDto> getAllUserProfileDto() {
+        List<UserProfile> allUserProfiles = userProfileRepository.findAllActive(); // ✅ Sesuaikan dengan repository baru
+        
+        return allUserProfiles.stream()
+                .map(this::convertToReadUserProfileDto)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ReadUserProfileDto> searchUserProfilesByName(String name) {
+        List<UserProfile> userProfiles;
+        
+        // If search term is empty or null, return all profiles
+        if (name == null || name.trim().isEmpty()) {
+            userProfiles = userProfileRepository.findAllActive(); // ✅ Sesuaikan dengan repository baru
+        } else {
+            // Search by name containing (case insensitive)
+            userProfiles = userProfileRepository.findByNameContainingIgnoreCaseAndIsActiveTrueAndDeletedAtIsNull(name.trim()); // ✅ Sesuaikan dengan repository baru
+        }
+        
+        // Convert to DTOs
+        return userProfiles.stream()
+                .map(this::convertToReadUserProfileDto)
+                .collect(Collectors.toList());
     }
 
     @Override
     public UserProfile getUserProfile(UUID id) {
-        return userProfileRepository.findByIdNotDeleted(id).orElse(null); 
+        return userProfileRepository.findActiveById(id).orElse(null); // ✅ Sesuaikan dengan repository baru
+    }
+
+    @Override
+    public ReadUserProfileDto getUserProfileDto(UUID id) {
+        UserProfile userProfile = getUserProfile(id);
+        if (userProfile == null) {
+            return null;
+        }
+        return convertToReadUserProfileDto(userProfile);
     }
 
     @Override
     public UserProfile updateUserProfile(UpdateUserDto updateUserDto) {
-        UserProfile existingProfile = userProfileRepository.findByIdNotDeleted(updateUserDto.getId()).orElse(null);
-        if (existingProfile == null) {
+        System.out.println("=== MVC UPDATE SERVICE CALLED ===");
+        System.out.println("ID: " + updateUserDto.getId());
+        System.out.println("DTO isActive: " + updateUserDto.isActive());
+        
+        // ✅ Gunakan findActiveUserProfileById() untuk konsistensi
+        UserProfile userProfile = userProfileRepository.findActiveById(updateUserDto.getId()).orElse(null);
+
+        if (userProfile == null) {
+            System.out.println("Profile not found or not active for ID: " + updateUserDto.getId());
             return null;
         }
 
-        UserProfile updatedProfile = existingProfile.toBuilder()
+        System.out.println("Current profile isActive: " + userProfile.isActive());
+
+        userProfile = userProfile.toBuilder()
+                .id(updateUserDto.getId())
                 .name(updateUserDto.getName())
                 .nickname(updateUserDto.getNickname())
                 .birthdate(updateUserDto.getBirthdate())
@@ -70,37 +120,56 @@ public class UserProfileServiceImpl implements UserProfileService {
                 .email(updateUserDto.getEmail())
                 .phoneNumber(updateUserDto.getPhoneNumber())
                 .interests(updateUserDto.getInterests())
-                .isActive(updateUserDto.getIsActive())
+                // ✅ FIX: Keep isActive = true for update operations
+                .isActive(true) // Selalu tetap aktif untuk operasi update
                 .build();
 
-        return userProfileRepository.save(updatedProfile);
-    }
-
-    @Override
-    public UserProfile deleteProfile(UUID id) {
-        UserProfile userProfile = userProfileRepository.findByIdNotDeleted(id).orElse(null);
-        if (userProfile == null) {
-            return null;
-        }
-
-        userProfile.setDeletedAt(LocalDateTime.now());
+        System.out.println("Saving profile with isActive: " + userProfile.isActive());
         return userProfileRepository.save(userProfile);
     }
 
     @Override
-    public Integer generateMatchScore(UUID user1, UUID user2) {
-        int score = 0;
-        Random rand = new Random();
-        String profile1 = getUserProfile(user1).getGender();
-        String profile2 = getUserProfile(user2).getGender();
-
-        if (profile1 != null && profile2 != null) {
-            if (profile1.equalsIgnoreCase(profile2)) {
-                score = rand.nextInt(50); // 0..49
-            } else {
-                score = 50 + rand.nextInt(51); // 50..100
-            }
+    public UserProfile deleteProfile(UUID id) {
+        Optional<UserProfile> userProfileOpt = userProfileRepository.findById(id);
+        if (userProfileOpt.isEmpty()) {
+            return null;
         }
+
+        UserProfile userProfile = userProfileOpt.get();
+        userProfile.setDeletedAt(LocalDateTime.now());
+        userProfile.setActive(false);  // ✅ Perbaiki method call
+
+        // Delete associated posts
+        if (userProfile.getPosts() != null) {
+            userProfile.getPosts().forEach(post -> {
+                post.setDeletedAt(LocalDateTime.now());
+                post.setIsActive(false);
+            });
+        }
+
+        return userProfileRepository.save(userProfile);
+    }
+
+    @Override
+    public int getRandomMatchScore(UUID userId1, UUID userId2) {
+        if (userId1 == null || userId2 == null || userId1.equals(userId2)) {
+            return 0;
+        }
+        
+        int score = 0;
+        UserProfile user1 = getUserProfile(userId1);
+        UserProfile user2 = getUserProfile(userId2);
+
+        if (user1 == null || user2 == null) {
+            return 0;
+        }
+
+        if (!user1.getGender().equals(user2.getGender())) {
+            score += 50;
+        }
+
+        score += new java.util.Random().nextInt(51);
+
         return score;
     }
 
@@ -126,51 +195,30 @@ public class UserProfileServiceImpl implements UserProfileService {
         } else if (score <= 90) {
             return "https://i.pinimg.com/736x/ce/a8/9f/cea89fdbabc6429cc0cf192245ad75a5.jpg";
         } else {
-            return "https://i.pinimg.com/originals/7c/1e/8f/7c1e8f3a5d1f0b2f0d6e4a5b3e2c9f4b.jpg";
+            return "https://png.pngtree.com/background/20220714/original/pngtree-romantic-love-design-with-pink-picture-image_1606181.jpg";
         }
     }
 
-    @Override
-    public List<ReadUserProfileDto> getAllUserProfileDto() {
-        List<UserProfile> userProfiles = userProfileRepository.findAllNotDeleted();
-        return userProfiles.stream()
-                .map(this::mapToReadUserProfileDto)
-                .collect(Collectors.toList());
-    }
-
-    @Override
-    public ReadUserProfileDto getUserProfileDto(UUID id) {
-        UserProfile userProfile = userProfileRepository.findByIdNotDeleted(id).orElse(null);
-        if (userProfile == null) {
-            return null;
-        }
-        return mapToReadUserProfileDto(userProfile);
-    }
-
-    @Override
-    public List<ReadUserProfileDto> searchUserProfilesByName(String searchQuery) {
-        List<UserProfile> userProfiles;
+    private ReadUserProfileDto convertToReadUserProfileDto(UserProfile userProfile) {
+        Integer age = null;
+        String ageGroup = null;
         
-        // Jika search query kosong atau null, tampilkan semua
-        if (searchQuery == null || searchQuery.trim().isEmpty()) {
-            userProfiles = userProfileRepository.findAllNotDeleted();
-        } else {
-            // Gunakan Derived Query Methods untuk search berdasarkan nama atau nickname
-            String trimmedQuery = searchQuery.trim();
-            userProfiles = userProfileRepository
-                    .findByNameContainingIgnoreCaseAndDeletedAtIsNullOrNicknameContainingIgnoreCaseAndDeletedAtIsNull(
-                            trimmedQuery, trimmedQuery);
+        if (userProfile.getBirthdate() != null) {
+            age = Period.between(userProfile.getBirthdate(), LocalDate.now()).getYears();
+            
+            if (age >= 18 && age <= 25) {
+                ageGroup = "18-25";
+            } else if (age >= 26 && age <= 35) {
+                ageGroup = "26-35";
+            } else if (age >= 36 && age <= 45) {
+                ageGroup = "36-45";
+            } else if (age > 45) {
+                ageGroup = "45+";
+            } else {
+                ageGroup = "Under 18";
+            }
         }
         
-        return userProfiles.stream()
-                .map(this::mapToReadUserProfileDto)
-                .collect(Collectors.toList());
-    }
-
-    private ReadUserProfileDto mapToReadUserProfileDto(UserProfile userProfile) {
-        int age = calculateAge(userProfile.getBirthdate());
-        String ageGroup = getAgeGroup(age);
-
         return ReadUserProfileDto.builder()
                 .id(userProfile.getId())
                 .name(userProfile.getName())
@@ -187,28 +235,7 @@ public class UserProfileServiceImpl implements UserProfileService {
                 .interests(userProfile.getInterests())
                 .createdAt(userProfile.getCreatedAt())
                 .updatedAt(userProfile.getUpdatedAt())
-                .isActive(userProfile.isActive())
+                .isActive(userProfile.isActive()) // ✅ Perbaiki method call
                 .build();
-    }
-
-    private int calculateAge(LocalDate birthdate) {
-        if (birthdate == null) {
-            return 0;
-        }
-        return Period.between(birthdate, LocalDate.now()).getYears();
-    }
-
-    private String getAgeGroup(int age) {
-        if (age >= 18 && age <= 25) {
-            return "18-25";
-        } else if (age >= 26 && age <= 35) {
-            return "26-35";
-        } else if (age >= 36 && age <= 45) {
-            return "36-45";
-        } else if (age > 45) {
-            return "45+";
-        } else {
-            return "Under 18";
-        }
     }
 }

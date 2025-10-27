@@ -108,7 +108,7 @@ class PostTest {
         assertEquals(userProfileId, testPost.getUserProfileId());
         assertEquals("https://example.com/test.jpg", testPost.getImageUrl());
         assertEquals("Test Caption", testPost.getCaption());
-        assertTrue(testPost.isActive()); // ✅ isActive() bukan getIsActive()
+        assertTrue(testPost.getIsActive()); // ✅ isActive() bukan getIsActive()
         assertEquals(createdAt, testPost.getCreatedAt());
         assertEquals(updatedAt, testPost.getUpdatedAt());
         assertEquals(deletedAt, testPost.getDeletedAt());
@@ -127,7 +127,7 @@ class PostTest {
         post.setUserProfileId(newUserProfileId);
         post.setImageUrl("https://example.com/new-image.jpg");
         post.setCaption("New Caption");
-        post.setActive(false); // ✅ setIsActive() bukan setActive()
+        post.setIsActive(false); // ✅ setIsActive() bukan setActive()
         post.setCreatedAt(newCreatedAt);
         post.setUpdatedAt(newUpdatedAt);
         post.setDeletedAt(newDeletedAt);
@@ -136,7 +136,7 @@ class PostTest {
         assertEquals(newUserProfileId, post.getUserProfileId());
         assertEquals("https://example.com/new-image.jpg", post.getImageUrl());
         assertEquals("New Caption", post.getCaption());
-        assertFalse(post.isActive()); // ✅ isActive() bukan getIsActive()
+        assertFalse(post.getIsActive()); // ✅ isActive() bukan getIsActive()
         assertEquals(newCreatedAt, post.getCreatedAt());
         assertEquals(newUpdatedAt, post.getUpdatedAt());
         assertEquals(newDeletedAt, post.getDeletedAt());
@@ -152,7 +152,7 @@ class PostTest {
         assertNull(emptyPost.getImageUrl());
         assertNull(emptyPost.getCaption());
         // ✅ Untuk primitive boolean, default value adalah false, bukan null
-        assertFalse(emptyPost.isActive()); // Default boolean value is false
+        assertFalse(emptyPost.getIsActive()); // Default boolean value is false
         assertNull(emptyPost.getCreatedAt());
         assertNull(emptyPost.getUpdatedAt());
         assertNull(emptyPost.getDeletedAt());
@@ -258,13 +258,13 @@ class PostTest {
     @Test
     void testIsActiveToggle() {
         // ✅ Test toggle isActive functionality
-        assertTrue(post.isActive()); // Initially true from setUp()
+        assertTrue(post.getIsActive()); // Initially true from setUp()
         
-        post.setActive(false);
-        assertFalse(post.isActive());
+        post.setIsActive(false);
+        assertFalse(post.getIsActive());
         
-        post.setActive(true);
-        assertTrue(post.isActive());
+        post.setIsActive(true);
+        assertTrue(post.getIsActive());
     }
 
     @Test
@@ -275,10 +275,10 @@ class PostTest {
         
         post.setImageUrl(newImageUrl);
         post.setCaption(newCaption);
-        post.setActive(false);
+        post.setIsActive(false);
         
         assertEquals(newImageUrl, post.getImageUrl());
         assertEquals(newCaption, post.getCaption());
-        assertFalse(post.isActive());
+        assertFalse(post.getIsActive());
     }
 }

@@ -112,6 +112,7 @@
         .posts-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
             gap: 32px;
             margin-bottom: 64px;
         }
@@ -461,13 +462,13 @@
                             </div>
                             <div class="author-info">
                                 <div class="post-author" th:text="${post.userProfileName}">User</div> <!-- ← Use DTO field -->
-                                <div class="post-date" th:text="${post.timeAgo}">Time ago</div> <!-- ← Use DTO field -->
+                                <div class="post-date" th:text="${#temporals.format(post.createdAt, 'MMM dd, yyyy')}">Time ago</div> <!-- ← Use DTO field -->
                             </div>
                         </div>
                         
                         <div class="likes-container">
                             <i class="fas fa-heart heart-icon"></i>
-                            <span class="likes-count" th:text="${post.likeCount}">0</span> <!-- ← Use DTO field -->
+                            <span class="likes-count" th:text="${post.likes != null ? #lists.size(post.likes) : 0}">0</span> <!-- ← Use DTO field -->
                         </div>
                     </div>
                     <div class="post-caption" th:text="${post.caption}">Post caption...</div>

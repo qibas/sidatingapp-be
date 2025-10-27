@@ -151,8 +151,10 @@ public class PostServiceImpl implements PostService {
     private ReadPostDto mapToReadPostDto(Post post) {
         int likeCount = post.getLikes() != null ? post.getLikes().size() : 0;
         String timeAgo = calculateTimeAgo(post.getCreatedAt());
-        String userProfileName = post.getUserProfile() != null ? 
-                post.getUserProfile().getName() : "Unknown User";
+        
+        // Pastikan user profile tidak null sebelum mengakses propertinya
+        UserProfile userProfile = post.getUserProfile();
+        String userProfileName = userProfile != null ? userProfile.getName() : "Unknown User";
         
         List<String> likesUsernames = new ArrayList<>();
         if (post.getLikes() != null) {
