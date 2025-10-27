@@ -58,13 +58,13 @@ public class UserProfile {
     private LocalDateTime updatedAt;
 
     @Column(name = "is_active")
-    private boolean isActive;
+    private boolean isActive; // Default to true
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
 
-    @OneToMany(mappedBy = "userProfile", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "userProfile", cascade = CascadeType.ALL)
     private List<Post> posts;
 
     @ManyToMany(mappedBy = "likes", fetch = FetchType.LAZY)
@@ -74,6 +74,7 @@ public class UserProfile {
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
+
     }
 
     @PreUpdate

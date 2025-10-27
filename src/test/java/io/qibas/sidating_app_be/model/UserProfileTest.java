@@ -154,7 +154,7 @@ class UserProfileTest {
         userProfile.setBio("New Bio");
         userProfile.setHobbies("New Hobbies");
         userProfile.setInterests("New Interests");
-        userProfile.setActive(false); // ✅ setIsActive() untuk boolean
+        userProfile.setActive(false); // ✅ setActive() untuk boolean
         userProfile.setCreatedAt(newCreatedAt);
         userProfile.setUpdatedAt(newUpdatedAt);
         userProfile.setDeletedAt(newDeletedAt);
@@ -170,7 +170,7 @@ class UserProfileTest {
         assertEquals("New Bio", userProfile.getBio());
         assertEquals("New Hobbies", userProfile.getHobbies());
         assertEquals("New Interests", userProfile.getInterests());
-        assertFalse(userProfile.isActive()); // ✅ isActive() bukan getIsActive()
+        assertFalse(userProfile.isActive()); // ✅ isActive() bukan isActive()
         assertEquals(newCreatedAt, userProfile.getCreatedAt());
         assertEquals(newUpdatedAt, userProfile.getUpdatedAt());
         assertEquals(newDeletedAt, userProfile.getDeletedAt());
@@ -342,7 +342,7 @@ class UserProfileTest {
         
         userProfile.setActive(false);
         assertFalse(userProfile.isActive());
-        
+
         userProfile.setActive(true);
         assertTrue(userProfile.isActive());
     }
