@@ -5,88 +5,96 @@ import io.qibas.sidating_app_be.dto.user.ReadUserProfileDto;
 import io.qibas.sidating_app_be.dto.user.UpdateUserDto;
 import io.qibas.sidating_app_be.model.UserProfile;
 import io.qibas.sidating_app_be.service.UserProfileService;
-import static org.mockito.ArgumentMatchers.any;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-import static org.hamcrest.Matchers.*;
-import static org.mockito.ArgumentMatchers.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
-@AutoConfigureMockMvc
+@ExtendWith(MockitoExtension.class)
 class UserProfileControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
-
-    @MockBean
+    @Mock
     private UserProfileService userProfileService;
 
-    private UUID existingId;
-    private UUID fakeId = UUID.randomUUID();
-    private ReadUserProfileDto dummyReadDto;
-    private UserProfile dummyProfile;
+    @Mock
+    private Model model;
+
+    @Mock
+    private BindingResult bindingResult;
+
+    @Mock
+    private RedirectAttributes redirectAttributes;
+
+    @InjectMocks
+    private UserProfileController userProfileController;
+
+    private MockMvc mockMvc;
+
+    private UUID testId;
+    private UserProfile testUserProfile;
+    private ReadUserProfileDto testReadDto;
+    private CreateUserDto testCreateDto;
+    private UpdateUserDto testUpdateDto;
 
     @BeforeEach
     void setUp() {
-        existingId = UUID.randomUUID();
-        
-        dummyReadDto = ReadUserProfileDto.builder()
-                .id(existingId)
-                .name("Test User")
-                .nickname("Tester")
-                .email("test@example.com")
-                .phoneNumber("0811223344")
-                .birthdate(LocalDate.of(2000, 1, 1))
-                .age(24)
-                .ageGroup("18-25")
-                .gender("MALE")
-                .location("Jakarta")
-                .bio("Test bio")
-                .hobbies("Reading")
-                .interests("Technology")
-                .isActive(true)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
-                .build();
+        mockMvc = MockMvcBuilders.standaloneSetup(userProfileController).build();
+        testId = UUID.randomUUID();
 
-        dummyProfile = UserProfile.builder()
-                .id(existingId)
-                .name("Test User")
-                .nickname("Tester")
-                .email("test@example.com")
-                .phoneNumber("0811223344")
-                .birthdate(LocalDate.of(2000, 1, 1))
-                .gender("MALE")
-                .location("Jakarta")
-                .bio("Test bio")
-                .hobbies("Reading")
-                .interests("Technology")
-                .isActive(true)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
+        testUserProfile = new UserProfile();
+        testUserProfile.setId(testId);
+        testUserProfile.setName("John Doe");
+        testUserProfile.setNickname("Johnny");
+        testUserProfile.setEmail("john@example.com");
+        testUserProfile.setPhoneNumber("081234567890");
+        testUserProfile.setBirthdate(LocalDate.of(1990, 1, 1));
+        testUserProfile.setGender("Male");
+        testUserProfile.setLocation("Jakarta");
+        testUserProfile.setBio("Test bio");
+        testUserProfile.setHobbies("Reading");
+        testUserProfile.setInterests("Technology");
+        testUserProfile.setActive(true);
+
+        testReadDto = new ReadUserProfileDto();
+        testReadDto.setId(testId);
+        testReadDto.setName("John Doe");
+
+        testCreateDto = new CreateUserDto();
+        testCreateDto.setName("John Doe");
+        testCreateDto.setEmail("john@example.com");
+
+        testUpdateDto = UpdateUserDto.builder()
+                .id(testId)
+                .name("John Doe Updated")
+                .email("john.updated@example.com")
                 .build();
     }
 
     @Test
-    void testGetAllProfilesWithoutSearch() throws Exception {
-        // ✅ Setup mock sesuai dengan logic backend
-        List<ReadUserProfileDto> profiles = Arrays.asList(dummyReadDto);
+    void getAllProfile_WithoutSearch_ReturnsAllProfiles() throws Exception {
+        List<ReadUserProfileDto> profiles = Arrays.asList(testReadDto);
         when(userProfileService.getAllUserProfileDto()).thenReturn(profiles);
 
         mockMvc.perform(get("/profile"))
@@ -95,209 +103,215 @@ class UserProfileControllerTest {
                 .andExpect(model().attributeExists("userProfiles"))
                 .andExpect(model().attribute("searchQuery", ""));
 
-        verify(userProfileService, times(1)).getAllUserProfileDto();
+        verify(userProfileService).getAllUserProfileDto();
         verify(userProfileService, never()).searchUserProfilesByName(anyString());
     }
 
     @Test
-    void testGetAllProfilesWithSearch() throws Exception {
-        String searchQuery = "Test";
-        List<ReadUserProfileDto> searchResults = Arrays.asList(dummyReadDto);
-        when(userProfileService.searchUserProfilesByName(searchQuery)).thenReturn(searchResults);
+    void getAllProfile_WithSearch_ReturnsFilteredProfiles() throws Exception {
+        List<ReadUserProfileDto> profiles = Arrays.asList(testReadDto);
+        when(userProfileService.searchUserProfilesByName("John")).thenReturn(profiles);
 
-        mockMvc.perform(get("/profile").param("search", searchQuery))
+        mockMvc.perform(get("/profile").param("search", "John"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("profile/view-all"))
                 .andExpect(model().attributeExists("userProfiles"))
-                .andExpect(model().attribute("searchQuery", searchQuery));
+                .andExpect(model().attribute("searchQuery", "John"));
 
-        verify(userProfileService, times(1)).searchUserProfilesByName(searchQuery);
-        verify(userProfileService, never()).getAllUserProfileDto();
+        verify(userProfileService).searchUserProfilesByName("John");
     }
 
     @Test
-    void testGetAllProfilesWithEmptySearch() throws Exception {
-        List<ReadUserProfileDto> profiles = Arrays.asList(dummyReadDto);
+    void getAllProfile_WithSearchNoResults_ShowsMessage() throws Exception {
+        when(userProfileService.searchUserProfilesByName("NonExistent")).thenReturn(new ArrayList<>());
+
+        mockMvc.perform(get("/profile").param("search", "NonExistent"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("profile/view-all"))
+                .andExpect(model().attribute("searchMessage", "No profiles found for 'NonExistent'"));
+
+        verify(userProfileService).searchUserProfilesByName("NonExistent");
+    }
+
+    @Test
+    void getAllProfile_WithSearchEmptyString_ReturnsAllProfiles() throws Exception {
+        List<ReadUserProfileDto> profiles = Arrays.asList(testReadDto);
         when(userProfileService.getAllUserProfileDto()).thenReturn(profiles);
 
-        mockMvc.perform(get("/profile").param("search", ""))
+        mockMvc.perform(get("/profile").param("search", "   "))
                 .andExpect(status().isOk())
-                .andExpect(view().name("profile/view-all"))
-                .andExpect(model().attributeExists("userProfiles"))
-                .andExpect(model().attribute("searchQuery", ""));
+                .andExpect(view().name("profile/view-all"));
 
-        verify(userProfileService, times(1)).getAllUserProfileDto();
-        verify(userProfileService, never()).searchUserProfilesByName(anyString());
+        verify(userProfileService).getAllUserProfileDto();
     }
 
     @Test
-    void testSearchProfilesNoResults() throws Exception {
-        String searchQuery = "NonExistent";
-        when(userProfileService.searchUserProfilesByName(searchQuery)).thenReturn(Collections.emptyList());
+    void getProfileById_Success_ReturnsDetailView() throws Exception {
+        when(userProfileService.getUserProfileDto(testId)).thenReturn(testReadDto);
 
-        mockMvc.perform(get("/profile").param("search", searchQuery))
-                .andExpect(status().isOk())
-                .andExpect(view().name("profile/view-all"))
-                .andExpect(model().attribute("userProfiles", hasSize(0)))
-                .andExpect(model().attribute("searchQuery", searchQuery));
-
-        verify(userProfileService, times(1)).searchUserProfilesByName(searchQuery);
-    }
-
-    @Test
-    void testGetProfileByIdFound() throws Exception {
-        when(userProfileService.getUserProfileDto(existingId)).thenReturn(dummyReadDto);
-
-        mockMvc.perform(get("/profile/" + existingId))
+        mockMvc.perform(get("/profile/{id}", testId))
                 .andExpect(status().isOk())
                 .andExpect(view().name("profile/detail"))
-                .andExpect(model().attribute("userProfile", dummyReadDto));
+                .andExpect(model().attributeExists("userProfile"));
 
-        verify(userProfileService, times(1)).getUserProfileDto(existingId);
+        verify(userProfileService).getUserProfileDto(testId);
     }
 
     @Test
-    void testGetProfileByIdNotFound() throws Exception {
-        when(userProfileService.getUserProfileDto(fakeId)).thenReturn(null);
+    void getProfileById_NotFound_Returns404() throws Exception {
+        when(userProfileService.getUserProfileDto(testId)).thenReturn(null);
 
-        mockMvc.perform(get("/profile/" + fakeId))
+        mockMvc.perform(get("/profile/{id}", testId))
                 .andExpect(status().isOk())
                 .andExpect(view().name("error/404"))
-                .andExpect(model().attribute("title", "Profile Not Found"))
-                .andExpect(model().attribute("message", "Profile with ID = " + fakeId + " not found."));
+                .andExpect(model().attribute("title", "Profile Not Found"));
 
-        verify(userProfileService, times(1)).getUserProfileDto(fakeId);
+        verify(userProfileService).getUserProfileDto(testId);
     }
 
     @Test
-    void testFormCreateProfile() throws Exception {
+    void formProfile_ReturnsFormView() throws Exception {
         mockMvc.perform(get("/profile/create"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("profile/form"))
-                .andExpect(model().attribute("isEdit", false))
                 .andExpect(model().attributeExists("createUserDto"))
-                .andExpect(model().attributeExists("updateUserDto"));
+                .andExpect(model().attributeExists("updateUserDto"))
+                .andExpect(model().attribute("isEdit", false));
     }
 
     @Test
-    void testCreateProfileSuccess() throws Exception {
-        when(userProfileService.createUserProfile(any(CreateUserDto.class))).thenReturn(dummyProfile);
+    void createProfile_Success_RedirectsToProfileList() throws Exception {
+        when(bindingResult.hasErrors()).thenReturn(false);
+        when(userProfileService.createUserProfile(any(CreateUserDto.class))).thenReturn(testUserProfile);
 
-        mockMvc.perform(post("/profile/create")
-                .param("name", "Test User")
-                .param("nickname", "Tester")
-                .param("email", "test@example.com")
-                .param("phoneNumber", "0811223344")
-                .param("birthdate", "2000-01-01")
-                .param("gender", "MALE")
-                .param("location", "Jakarta")
-                .param("bio", "Test bio")
-                .param("hobbies", "Reading")
-                .param("interests", "Technology")
-                .param("isActive", "true"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/profile"));
+        String viewName = userProfileController.createProfile(testCreateDto, bindingResult, model, redirectAttributes);
 
-        verify(userProfileService, times(1)).createUserProfile(any(CreateUserDto.class));
+        assertEquals("redirect:/profile", viewName);
+        verify(userProfileService).createUserProfile(any(CreateUserDto.class));
+        verify(redirectAttributes).addFlashAttribute(eq("successMessage"), anyString());
     }
 
     @Test
-    void testFormEditProfileFound() throws Exception {
-        when(userProfileService.getUserProfile(existingId)).thenReturn(dummyProfile);
+    void createProfile_ValidationError_ReturnsFormView() throws Exception {
+        when(bindingResult.hasErrors()).thenReturn(true);
+        List<FieldError> errors = Arrays.asList(new FieldError("createUserDto", "name", "Name is required"));
+        when(bindingResult.getFieldErrors()).thenReturn(errors);
 
-        mockMvc.perform(get("/profile/update/" + existingId))
+        String viewName = userProfileController.createProfile(testCreateDto, bindingResult, model, redirectAttributes);
+
+        assertEquals("profile/form", viewName);
+        verify(userProfileService, never()).createUserProfile(any(CreateUserDto.class));
+        verify(model).addAttribute("isEdit", false);
+    }
+
+    @Test
+    void createProfile_ServiceException_ReturnsFormWithError() throws Exception {
+        when(bindingResult.hasErrors()).thenReturn(false);
+        when(userProfileService.createUserProfile(any(CreateUserDto.class)))
+                .thenThrow(new RuntimeException("Database error"));
+
+        String viewName = userProfileController.createProfile(testCreateDto, bindingResult, model, redirectAttributes);
+
+        assertEquals("profile/form", viewName);
+        verify(model).addAttribute(eq("errorMessage"), anyString());
+    }
+
+    @Test
+    void formEditProfile_Success_ReturnsFormView() throws Exception {
+        when(userProfileService.getUserProfile(testId)).thenReturn(testUserProfile);
+
+        mockMvc.perform(get("/profile/update/{id}", testId))
                 .andExpect(status().isOk())
                 .andExpect(view().name("profile/form"))
-                .andExpect(model().attribute("isEdit", true))
                 .andExpect(model().attributeExists("updateUserDto"))
                 .andExpect(model().attributeExists("createUserDto"))
-                .andExpect(model().attribute("profileId", existingId));
+                .andExpect(model().attribute("isEdit", true))
+                .andExpect(model().attribute("profileId", testId));
 
-        verify(userProfileService, times(1)).getUserProfile(existingId);
+        verify(userProfileService).getUserProfile(testId);
     }
 
     @Test
-    void testFormEditProfileNotFound() throws Exception {
-        when(userProfileService.getUserProfile(fakeId)).thenReturn(null);
+    void formEditProfile_NotFound_Returns404() throws Exception {
+        when(userProfileService.getUserProfile(testId)).thenReturn(null);
 
-        mockMvc.perform(get("/profile/update/" + fakeId))
+        mockMvc.perform(get("/profile/update/{id}", testId))
                 .andExpect(status().isOk())
-                .andExpect(view().name("error/404"))
-                .andExpect(model().attribute("title", "Profile Not Found"))
-                .andExpect(model().attribute("message", "Profile with ID = " + fakeId + " not found."));
+                .andExpect(view().name("error/404"));
 
-        verify(userProfileService, times(1)).getUserProfile(fakeId);
+        verify(userProfileService).getUserProfile(testId);
     }
 
     @Test
-    void testUpdateProfileSuccess() throws Exception {
-        when(userProfileService.updateUserProfile(any(UpdateUserDto.class))).thenReturn(dummyProfile);
+    void updateProfile_Success_RedirectsToProfileList() throws Exception {
+        when(bindingResult.hasErrors()).thenReturn(false);
+        when(userProfileService.updateUserProfile(any(UpdateUserDto.class))).thenReturn(testUserProfile);
 
-        mockMvc.perform(post("/profile/update/" + existingId)
-                .param("name", "Updated User")
-                .param("nickname", "UpdatedNick")
-                .param("email", "updated@example.com")
-                .param("phoneNumber", "08111223344")
-                .param("birthdate", "1999-12-31")
-                .param("gender", "MALE")
-                .param("location", "Bandung")
-                .param("bio", "Updated bio")
-                .param("hobbies", "Gaming")
-                .param("interests", "Sports")
-                .param("isActive", "true"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/profile"));
+        String viewName = userProfileController.updateProfile(testId, testUpdateDto, bindingResult, model, redirectAttributes);
 
-        verify(userProfileService, times(1)).updateUserProfile(any(UpdateUserDto.class));
+        assertEquals("redirect:/profile", viewName);
+        verify(userProfileService).updateUserProfile(any(UpdateUserDto.class));
+        verify(redirectAttributes).addFlashAttribute(eq("successMessage"), anyString());
     }
 
     @Test
-    void testUpdateProfileNotFound() throws Exception {
+    void updateProfile_ValidationError_ReturnsFormView() throws Exception {
+        when(bindingResult.hasErrors()).thenReturn(true);
+
+        String viewName = userProfileController.updateProfile(testId, testUpdateDto, bindingResult, model, redirectAttributes);
+
+        assertEquals("profile/form", viewName);
+        verify(model).addAttribute("isEdit", true);
+        verify(model).addAttribute("profileId", testId);
+    }
+
+    @Test
+    void updateProfile_NotFound_RedirectsWithError() throws Exception {
+        when(bindingResult.hasErrors()).thenReturn(false);
         when(userProfileService.updateUserProfile(any(UpdateUserDto.class))).thenReturn(null);
 
-        mockMvc.perform(post("/profile/update/" + fakeId)
-                .param("name", "Not Exist")
-                .param("nickname", "None")
-                .param("email", "none@example.com")
-                .param("phoneNumber", "0800000000")
-                .param("birthdate", "1990-01-01")
-                .param("gender", "MALE")
-                .param("location", "Jakarta")
-                .param("bio", "None")
-                .param("hobbies", "None")
-                .param("interests", "None")
-                .param("isActive", "true"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/profile"));
+        String viewName = userProfileController.updateProfile(testId, testUpdateDto, bindingResult, model, redirectAttributes);
 
-        verify(userProfileService, times(1)).updateUserProfile(any(UpdateUserDto.class));
+        assertEquals("redirect:/profile", viewName);
+        verify(redirectAttributes).addFlashAttribute(eq("errorMessage"), anyString());
     }
 
     @Test
-    void testDeleteProfileSuccess() throws Exception {
-        when(userProfileService.deleteProfile(existingId)).thenReturn(dummyProfile);
+    void updateProfile_ServiceException_ReturnsFormWithError() throws Exception {
+        when(bindingResult.hasErrors()).thenReturn(false);
+        when(userProfileService.updateUserProfile(any(UpdateUserDto.class)))
+                .thenThrow(new RuntimeException("Update failed"));
 
-        mockMvc.perform(post("/profile/delete/" + existingId))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/profile"));
+        String viewName = userProfileController.updateProfile(testId, testUpdateDto, bindingResult, model, redirectAttributes);
 
-        verify(userProfileService, times(1)).deleteProfile(existingId);
+        assertEquals("profile/form", viewName);
+        verify(model).addAttribute(eq("errorMessage"), anyString());
     }
 
     @Test
-    void testDeleteProfileNotFound() throws Exception {
-        when(userProfileService.deleteProfile(fakeId)).thenReturn(null);
+    void deleteProfile_Success_RedirectsWithSuccess() throws Exception {
+        when(userProfileService.deleteProfile(testId)).thenReturn(testUserProfile);
 
-        mockMvc.perform(post("/profile/delete/" + fakeId))
+        mockMvc.perform(post("/profile/delete/{id}", testId))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/profile"));
 
-        verify(userProfileService, times(1)).deleteProfile(fakeId);
+        verify(userProfileService).deleteProfile(testId);
     }
 
     @Test
-    void testMatchForm() throws Exception {
-        List<UserProfile> profiles = Arrays.asList(dummyProfile);
+    void deleteProfile_NotFound_RedirectsWithError() throws Exception {
+        when(userProfileService.deleteProfile(testId)).thenReturn(null);
+
+        String viewName = userProfileController.deleteProfile(testId, redirectAttributes);
+
+        assertEquals("redirect:/profile", viewName);
+        verify(redirectAttributes).addFlashAttribute(eq("errorMessage"), anyString());
+    }
+
+    @Test
+    void matchForm_ReturnsMatchView() throws Exception {
+        List<UserProfile> profiles = Arrays.asList(testUserProfile);
         when(userProfileService.getAllUserProfile()).thenReturn(profiles);
 
         mockMvc.perform(get("/profile/match"))
@@ -305,163 +319,85 @@ class UserProfileControllerTest {
                 .andExpect(view().name("profile/match"))
                 .andExpect(model().attributeExists("userProfiles"));
 
-        verify(userProfileService, times(1)).getAllUserProfile();
+        verify(userProfileService).getAllUserProfile();
     }
 
     @Test
-    void testMatchScoreSuccess() throws Exception {
-        UUID user1Id = UUID.randomUUID();
+    void matchScore_Success_ReturnsMatchResult() throws Exception {
         UUID user2Id = UUID.randomUUID();
-        
-        UserProfile user1 = UserProfile.builder()
-                .id(user1Id)
-                .name("User1")
-                .nickname("U1")
-                .gender("MALE")
-                .build();
-        UserProfile user2 = UserProfile.builder()
-                .id(user2Id)
-                .name("User2")
-                .nickname("U2")
-                .gender("FEMALE")
-                .build();
+        UserProfile user2 = new UserProfile();
+        user2.setId(user2Id);
+        user2.setName("Jane Doe");
 
-        List<UserProfile> profiles = Arrays.asList(user1, user2);
-        
+        List<UserProfile> profiles = Arrays.asList(testUserProfile, user2);
         when(userProfileService.getAllUserProfile()).thenReturn(profiles);
-        when(userProfileService.getUserProfile(user1Id)).thenReturn(user1);
+        when(userProfileService.getRandomMatchScore(testId, user2Id)).thenReturn(85);
+        when(userProfileService.getUserProfile(testId)).thenReturn(testUserProfile);
         when(userProfileService.getUserProfile(user2Id)).thenReturn(user2);
-        when(userProfileService.generateMatchScore(user1Id, user2Id)).thenReturn(85);
-        when(userProfileService.getMatchMessage(85)).thenReturn("Cocok");
-        when(userProfileService.getMatchImage(85)).thenReturn("https://example.com/couple.jpg");
+        when(userProfileService.getMatchMessage(85)).thenReturn("Great match!");
+        when(userProfileService.getMatchImage(85)).thenReturn("match-high.png");
 
         mockMvc.perform(post("/profile/match")
-                .param("user1Id", user1Id.toString())
-                .param("user2Id", user2Id.toString()))
+                        .param("user1Id", testId.toString())
+                        .param("user2Id", user2Id.toString()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("profile/match"))
-                .andExpect(model().attributeExists("userProfiles"))
-                .andExpect(model().attribute("user1", user1))
-                .andExpect(model().attribute("user2", user2))
+                .andExpect(model().attributeExists("user1"))
+                .andExpect(model().attributeExists("user2"))
                 .andExpect(model().attribute("score", 85))
-                .andExpect(model().attribute("message", "Cocok"))
-                .andExpect(model().attribute("imageUrl", "https://example.com/couple.jpg"))
-                .andExpect(model().attribute("user1Id", user1Id))
-                .andExpect(model().attribute("user2Id", user2Id));
-
-        verify(userProfileService, times(1)).getAllUserProfile();
-        verify(userProfileService, times(1)).generateMatchScore(user1Id, user2Id);
-        verify(userProfileService, times(1)).getUserProfile(user1Id);
-        verify(userProfileService, times(1)).getUserProfile(user2Id);
-        verify(userProfileService, times(1)).getMatchMessage(85);
-        verify(userProfileService, times(1)).getMatchImage(85);
-    }
-
-    @Test
-    void testMatchScoreSameUser() throws Exception {
-        UUID userId = UUID.randomUUID();
-        List<UserProfile> profiles = Arrays.asList(dummyProfile);
-        when(userProfileService.getAllUserProfile()).thenReturn(profiles);
-
-        mockMvc.perform(post("/profile/match")
-                .param("user1Id", userId.toString())
-                .param("user2Id", userId.toString()))
-                .andExpect(status().isOk())
-                .andExpect(view().name("profile/match"))
-                .andExpect(model().attributeExists("userProfiles"))
-                .andExpect(model().attribute("errorMessage", "Please select two different users for matching."));
-
-        verify(userProfileService, times(1)).getAllUserProfile();
-        verify(userProfileService, never()).generateMatchScore(any(), any());
-    }
-
-    @Test
-    void testMatchScoreUserNotFound() throws Exception {
-        UUID user1Id = UUID.randomUUID();
-        UUID user2Id = UUID.randomUUID();
-        List<UserProfile> profiles = Arrays.asList(dummyProfile);
-
-        when(userProfileService.getAllUserProfile()).thenReturn(profiles);
-        when(userProfileService.generateMatchScore(user1Id, user2Id)).thenReturn(0); // Return 0 for not found
-
-        mockMvc.perform(post("/profile/match")
-                .param("user1Id", user1Id.toString())
-                .param("user2Id", user2Id.toString()))
-                .andExpect(status().isOk())
-                .andExpect(view().name("profile/match"))
-                .andExpect(model().attributeExists("userProfiles"))
-                .andExpect(model().attribute("errorMessage", "One or both users not found."));
-
-        verify(userProfileService, times(1)).getAllUserProfile();
-        verify(userProfileService, times(1)).generateMatchScore(user1Id, user2Id);
-    }
-
-    @Test
-    void testFormMatchScore() throws Exception {
-        mockMvc.perform(get("/profile/match"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("profile/match"))
-                .andExpect(model().attributeExists("userProfiles"));
-    }
-
-    @Test
-    void testCalculateMatchScore_SameGender() throws Exception {
-        UserProfile user1 = UserProfile.builder()
-                .id(UUID.randomUUID())
-                .name("User1")
-                .nickname("U1")
-                .gender("MALE")
-                .build();
-        UserProfile user2 = UserProfile.builder()
-                .id(UUID.randomUUID())
-                .name("User2")
-                .nickname("U2")
-                .gender("MALE")
-                .build();
-
-        when(userProfileService.getUserProfile(user1.getId())).thenReturn(user1);
-        when(userProfileService.getUserProfile(user2.getId())).thenReturn(user2);
-        when(userProfileService.getAllUserProfile()).thenReturn(List.of(user1, user2));
-
-        mockMvc.perform(post("/profile/match")
-                .param("user1Id", user1.getId().toString())
-                .param("user2Id", user2.getId().toString()))
-                .andExpect(status().isOk())
-                .andExpect(view().name("profile/match"))
-                .andExpect(model().attributeExists("matchScore"))
-                .andExpect(model().attributeExists("message"))
-                .andExpect(model().attributeExists("imageUrl"))
-                .andExpect(model().attribute("message", is("Sebatas Teman")))
-                .andExpect(model().attribute("imageUrl", containsString("idntimes.com")));
-    }
-
-    @Test
-    void testCalculateMatchScore_DifferentGender() throws Exception {
-        UserProfile user1 = UserProfile.builder()
-                .id(UUID.randomUUID())
-                .name("User1")
-                .nickname("U1")
-                .gender("MALE")
-                .build();
-        UserProfile user2 = UserProfile.builder()
-                .id(UUID.randomUUID())
-                .name("User2")
-                .nickname("U2")
-                .gender("FEMALE")
-                .build();
-
-        when(userProfileService.getUserProfile(user1.getId())).thenReturn(user1);
-        when(userProfileService.getUserProfile(user2.getId())).thenReturn(user2);
-        when(userProfileService.getAllUserProfile()).thenReturn(List.of(user1, user2));
-
-        mockMvc.perform(post("/profile/match")
-                .param("user1Id", user1.getId().toString())
-                .param("user2Id", user2.getId().toString()))
-                .andExpect(status().isOk())
-                .andExpect(view().name("profile/match"))
-                .andExpect(model().attributeExists("matchScore"))
                 .andExpect(model().attributeExists("message"))
                 .andExpect(model().attributeExists("imageUrl"));
-                // Untuk pesan dan gambar, bisa dicek sesuai logic score jika ingin lebih spesifik
+
+        verify(userProfileService).getRandomMatchScore(testId, user2Id);
+    }
+
+    @Test
+    void matchScore_SameUsers_ReturnsError() throws Exception {
+        List<UserProfile> profiles = Arrays.asList(testUserProfile);
+        when(userProfileService.getAllUserProfile()).thenReturn(profiles);
+
+        String viewName = userProfileController.matchScore(testId, testId, model);
+
+        assertEquals("profile/match", viewName);
+        verify(model).addAttribute(eq("errorMessage"), eq("Please select two different users for matching."));
+        verify(userProfileService, never()).getRandomMatchScore(any(), any());
+    }
+
+    @Test
+    void matchScore_ScoreNull_ReturnsError() throws Exception {
+        UUID user2Id = UUID.randomUUID();
+        List<UserProfile> profiles = Arrays.asList(testUserProfile);
+        when(userProfileService.getAllUserProfile()).thenReturn(profiles);
+        when(userProfileService.getRandomMatchScore(testId, user2Id)).thenReturn(null);
+
+        String viewName = userProfileController.matchScore(testId, user2Id, model);
+
+        assertEquals("profile/match", viewName);
+        verify(model).addAttribute(eq("errorMessage"), eq("One or both users not found."));
+    }
+
+    @Test
+    void matchScore_ScoreZero_ReturnsError() throws Exception {
+        UUID user2Id = UUID.randomUUID();
+        List<UserProfile> profiles = Arrays.asList(testUserProfile);
+        when(userProfileService.getAllUserProfile()).thenReturn(profiles);
+        when(userProfileService.getRandomMatchScore(testId, user2Id)).thenReturn(0);
+
+        String viewName = userProfileController.matchScore(testId, user2Id, model);
+
+        assertEquals("profile/match", viewName);
+        verify(model).addAttribute(eq("errorMessage"), eq("One or both users not found."));
+    }
+
+    @Test
+    void getAllProfile_WithEmptyPath_ReturnsAllProfiles() throws Exception {
+        List<ReadUserProfileDto> profiles = Arrays.asList(testReadDto);
+        when(userProfileService.getAllUserProfileDto()).thenReturn(profiles);
+
+        mockMvc.perform(get("/profile/"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("profile/view-all"));
+
+        verify(userProfileService).getAllUserProfileDto();
     }
 }

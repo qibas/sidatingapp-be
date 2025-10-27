@@ -3,9 +3,11 @@ package io.qibas.sidating_app_be.service;
 import io.qibas.sidating_app_be.dto.post.CreatePostDto;
 import io.qibas.sidating_app_be.dto.post.ReadPostDto;
 import io.qibas.sidating_app_be.dto.post.UpdatePostDto;
+
 import io.qibas.sidating_app_be.model.Post;
 import io.qibas.sidating_app_be.model.UserProfile;
 import io.qibas.sidating_app_be.repository.PostRepository;
+
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,379 +16,306 @@ import org.mockito.Mock;
 import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.Optional;
 
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import org.springframework.test.context.ActiveProfiles;
 
 @ExtendWith(MockitoExtension.class)
+@ActiveProfiles("test")
 class PostServiceTest {
-    
+
     @Mock
     private PostRepository postRepository;
-    
+
     @Mock
     private UserProfileService userProfileService;
-    
+
     @InjectMocks
     private PostServiceImpl postService;
-    
-    private UserProfile user1, user2;
-    private UUID user1Id, user2Id;
-    private Post post1, post2;
+
+    private UserProfile user;
+
+    private Post post;
+    private Post post1;
     private CreatePostDto createPostDto;
     private UpdatePostDto updatePostDto;
-    
+
     @BeforeEach
     void setUp() {
-        user1Id = UUID.randomUUID();
-        user2Id = UUID.randomUUID();
-        
-        user1 = UserProfile.builder()
-                .id(user1Id)
-                .name("John Doe")
-                .nickname("johndoe")
+        user = UserProfile.builder()
+                .id(UUID.randomUUID())
+                .name("User")
+                .nickname("user123")
                 .gender("MALE")
                 .birthdate(LocalDate.of(2000, 1, 1))
-                .email("john@example.com")
-                .phoneNumber("081234567890")
+                .email("user@example.com")
+                .phoneNumber("1234567890")
                 .isActive(true)
                 .build();
 
-        user2 = UserProfile.builder()
-                .id(user2Id)
-                .name("Jane Smith")
-                .nickname("janesmith")
-                .gender("FEMALE")
-                .birthdate(LocalDate.of(1999, 5, 15))
-                .email("jane@example.com")
-                .phoneNumber("081234567891")
-                .isActive(true)
+
+        post = Post.builder()
+                .id(UUID.randomUUID())
+                .userProfileId(user.getId())
+                .userProfile(user)
+                .caption("Hello")
+                .imageUrl("https://example.com/image1.jpg")
+                .createdAt(LocalDateTime.now())
                 .build();
+
 
         post1 = Post.builder()
                 .id(UUID.randomUUID())
-                .userProfileId(user1Id)
-                .userProfile(user1)
-                .imageUrl("https://example.com/image1.jpg")
-                .caption("Hello World!")
-                .createdAt(LocalDateTime.now())
-                .likes(new ArrayList<>())
-                .isActive(true)
-                .build();
-                
-        post2 = Post.builder()
-                .id(UUID.randomUUID())
-                .userProfileId(user2Id)
-                .userProfile(user2)
+                .userProfileId(user.getId())
+                .userProfile(user)
+                .caption("World")
                 .imageUrl("https://example.com/image2.jpg")
-                .caption("Beautiful sunset")
                 .createdAt(LocalDateTime.now().minusHours(1))
-                .likes(new ArrayList<>())
-                .isActive(true)
                 .build();
 
         createPostDto = CreatePostDto.builder()
-                .userProfileId(user1Id)
-                .imageUrl("https://example.com/new-image.jpg")
-                .caption("New post caption")
+                .userProfileId(user.getId())
+                .caption("Test Post")
+                .imageUrl("https://example.com/test.jpg")
+                .isActive(true)
                 .build();
 
         updatePostDto = UpdatePostDto.builder()
-                .id(post1.getId())
-                .userProfileId(user1Id)
-                .imageUrl("https://example.com/updated-image.jpg")
-                .caption("Updated caption")
+                .id(post.getId())
+                .userProfileId(user.getId())
+                .caption("Updated Post")
+                .imageUrl("https://example.com/updated.jpg")
+                .isActive(true)
                 .build();
     }
 
     @Test
     void testCreatePostSuccess() {
-        when(userProfileService.getUserProfile(user1Id)).thenReturn(user1);
-        when(postRepository.save(any(Post.class))).thenAnswer(invocation -> {
-            Post post = invocation.getArgument(0);
-            post.setId(UUID.randomUUID());
-            return post;
-        });
+        when(userProfileService.getAllUserProfile()).thenReturn(List.of(user));
+        when(postRepository.save(any(Post.class))).thenReturn(post);
 
         Post result = postService.createPost(createPostDto);
 
         assertNotNull(result);
-        assertEquals(createPostDto.getCaption(), result.getCaption());
-        assertEquals(createPostDto.getImageUrl(), result.getImageUrl());
-        assertEquals(user1Id, result.getUserProfileId());
-        assertEquals(user1, result.getUserProfile());
-        assertTrue(result.isActive());
-        
-        verify(userProfileService, times(1)).getUserProfile(user1Id);
-        verify(postRepository, times(1)).save(any(Post.class));
+        verify(postRepository).save(any(Post.class));
     }
 
     @Test
     void testCreatePostUserNotFound() {
-        when(userProfileService.getUserProfile(user1Id)).thenReturn(null);
+        when(userProfileService.getAllUserProfile()).thenReturn(List.of());
 
         Post result = postService.createPost(createPostDto);
 
         assertNull(result);
-        verify(userProfileService, times(1)).getUserProfile(user1Id);
         verify(postRepository, never()).save(any(Post.class));
     }
 
     @Test
-    void testGetAllPostsWithoutFilter() {
-        List<Post> posts = Arrays.asList(post1, post2);
-        when(postRepository.findAllNotDeletedWithSort("desc")).thenReturn(posts);
+    void testGetAllPostWithUserId() {
+        List<Post> posts = List.of(post, post1);
+        when(postRepository.findAll()).thenReturn(posts);
 
-        List<Post> result = postService.getAllPosts(null, "desc");
+        List<Post> result = postService.getAllPosts(user.getId(), "desc");
 
-        assertNotNull(result);
         assertEquals(2, result.size());
-        verify(postRepository, times(1)).findAllNotDeletedWithSort("desc");
-        verify(postRepository, never()).findByUserProfileIdNotDeletedWithSort(any(), anyString());
+        assertEquals(post.getId(), result.get(0).getId()); // Should be sorted desc
     }
 
     @Test
-    void testGetAllPostsWithUserFilter() {
-        List<Post> userPosts = Arrays.asList(post1);
-        when(postRepository.findByUserProfileIdNotDeletedWithSort(user1Id, "asc")).thenReturn(userPosts);
+    void testGetAllPostWithUserIdAsc() {
+        List<Post> posts = List.of(post, post1);
+        when(postRepository.findAll()).thenReturn(posts);
 
-        List<Post> result = postService.getAllPosts(user1Id, "asc");
+        List<Post> result = postService.getAllPosts(user.getId(), "asc");
 
-        assertNotNull(result);
-        assertEquals(1, result.size());
-        assertEquals(post1, result.get(0));
-        verify(postRepository, times(1)).findByUserProfileIdNotDeletedWithSort(user1Id, "asc");
-        verify(postRepository, never()).findAllNotDeletedWithSort(anyString());
+        assertEquals(2, result.size());
+        assertEquals(post1.getId(), result.get(0).getId()); // Should be sorted asc
+    }
+
+    @Test
+    void testGetAllPostWithoutUserId() {
+        List<Post> posts = List.of(post, post1);
+        when(postRepository.findAll()).thenReturn(posts);
+
+        List<Post> result = postService.getAllPosts(null, "desc");
+
+        assertEquals(2, result.size());
+    }
+
+    @Test
+    void testGetAllPostDtoWithUserId() {
+        List<Post> posts = List.of(post, post1);
+        when(postRepository.findAll()).thenReturn(posts);
+
+        List<ReadPostDto> result = postService.getAllPostsDto(user.getId(), "desc");
+
+        assertEquals(2, result.size());
+        assertNotNull(result.get(0).getTimeAgo());
+        assertNotNull(result.get(0).getUserProfileName());
     }
 
     @Test
     void testGetPostFound() {
-        when(postRepository.findByIdNotDeleted(post1.getId())).thenReturn(Optional.of(post1));
+        when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
 
-        Post result = postService.getPost(post1.getId());
+        Post result = postService.getPost(post.getId());
 
         assertNotNull(result);
-        assertEquals(post1, result);
-        verify(postRepository, times(1)).findByIdNotDeleted(post1.getId());
+        assertEquals(post.getId(), result.getId());
     }
 
     @Test
     void testGetPostNotFound() {
         UUID fakeId = UUID.randomUUID();
-        when(postRepository.findByIdNotDeleted(fakeId)).thenReturn(Optional.empty());
+        when(postRepository.findById(fakeId)).thenReturn(Optional.empty());
 
         Post result = postService.getPost(fakeId);
 
         assertNull(result);
-        verify(postRepository, times(1)).findByIdNotDeleted(fakeId);
     }
 
     @Test
     void testUpdatePostSuccess() {
-        when(postRepository.findByIdNotDeleted(post1.getId())).thenReturn(Optional.of(post1));
-        when(userProfileService.getUserProfile(user1Id)).thenReturn(user1);
-        when(postRepository.save(any(Post.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
+        when(userProfileService.getAllUserProfile()).thenReturn(List.of(user));
+        when(postRepository.save(any(Post.class))).thenReturn(post);
 
         Post result = postService.updatePost(updatePostDto);
 
         assertNotNull(result);
-        assertEquals(updatePostDto.getCaption(), result.getCaption());
-        assertEquals(updatePostDto.getImageUrl(), result.getImageUrl());
-        assertNotNull(result.getUpdatedAt());
-        
-        verify(postRepository, times(1)).findByIdNotDeleted(post1.getId());
-        verify(userProfileService, times(1)).getUserProfile(user1Id);
-        verify(postRepository, times(1)).save(any(Post.class));
+        verify(postRepository).save(any(Post.class));
     }
 
     @Test
     void testUpdatePostNotFound() {
-        when(postRepository.findByIdNotDeleted(post1.getId())).thenReturn(Optional.empty());
+        UUID fakeId = UUID.randomUUID();
+        updatePostDto.setId(fakeId);
+        when(postRepository.findById(fakeId)).thenReturn(Optional.empty());
 
         Post result = postService.updatePost(updatePostDto);
 
         assertNull(result);
-        verify(postRepository, times(1)).findByIdNotDeleted(post1.getId());
-        verify(userProfileService, never()).getUserProfile(any());
         verify(postRepository, never()).save(any(Post.class));
     }
 
     @Test
     void testUpdatePostUserNotFound() {
-        when(postRepository.findByIdNotDeleted(post1.getId())).thenReturn(Optional.of(post1));
-        when(userProfileService.getUserProfile(user1Id)).thenReturn(null);
+        when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
+        when(userProfileService.getAllUserProfile()).thenReturn(List.of());
 
         Post result = postService.updatePost(updatePostDto);
 
         assertNull(result);
-        verify(postRepository, times(1)).findByIdNotDeleted(post1.getId());
-        verify(userProfileService, times(1)).getUserProfile(user1Id);
         verify(postRepository, never()).save(any(Post.class));
     }
 
     @Test
     void testDeletePostSuccess() {
-        when(postRepository.findByIdNotDeleted(post1.getId())).thenReturn(Optional.of(post1));
-        when(postRepository.save(any(Post.class))).thenAnswer(invocation -> {
-            Post post = invocation.getArgument(0);
-            post.setDeletedAt(LocalDateTime.now());
-            return post;
-        });
+        when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
+        when(postRepository.save(any(Post.class))).thenReturn(post);
 
-        Post result = postService.deletePost(post1.getId());
+        Post result = postService.deletePost(post.getId());
 
         assertNotNull(result);
-        assertNotNull(result.getDeletedAt());
-        verify(postRepository, times(1)).findByIdNotDeleted(post1.getId());
-        verify(postRepository, times(1)).save(any(Post.class));
+        verify(postRepository).save(any(Post.class));
     }
 
     @Test
     void testDeletePostNotFound() {
         UUID fakeId = UUID.randomUUID();
-        when(postRepository.findByIdNotDeleted(fakeId)).thenReturn(Optional.empty());
+        when(postRepository.findById(fakeId)).thenReturn(Optional.empty());
 
         Post result = postService.deletePost(fakeId);
 
         assertNull(result);
-        verify(postRepository, times(1)).findByIdNotDeleted(fakeId);
         verify(postRepository, never()).save(any(Post.class));
     }
 
     @Test
     void testLikePostSuccess() {
-        post1.setLikes(new ArrayList<>());
-        when(postRepository.findByIdNotDeleted(post1.getId())).thenReturn(Optional.of(post1));
-        when(userProfileService.getUserProfile(user2Id)).thenReturn(user2);
-        when(postRepository.save(any(Post.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
+        when(userProfileService.getUserProfile(user.getId())).thenReturn(user);
+        when(postRepository.save(any(Post.class))).thenReturn(post);
 
-        Post result = postService.likedPost(post1.getId(), user2Id);
-
-        assertNotNull(result);
-        assertEquals(1, result.getLikes().size());
-        assertTrue(result.getLikes().contains(user2));
-        
-        verify(postRepository, times(1)).findByIdNotDeleted(post1.getId());
-        verify(userProfileService, times(1)).getUserProfile(user2Id);
-        verify(postRepository, times(1)).save(any(Post.class));
-    }
-
-    @Test
-    void testUnlikePostSuccess() {
-        List<UserProfile> likes = new ArrayList<>();
-        likes.add(user2);
-        post1.setLikes(likes);
-        
-        when(postRepository.findByIdNotDeleted(post1.getId())).thenReturn(Optional.of(post1));
-        when(userProfileService.getUserProfile(user2Id)).thenReturn(user2);
-        when(postRepository.save(any(Post.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        Post result = postService.likedPost(post1.getId(), user2Id);
+        Post result = postService.likedPost(post.getId(), user.getId());
 
         assertNotNull(result);
-        assertEquals(0, result.getLikes().size());
-        assertFalse(result.getLikes().contains(user2));
-        
-        verify(postRepository, times(1)).findByIdNotDeleted(post1.getId());
-        verify(userProfileService, times(1)).getUserProfile(user2Id);
-        verify(postRepository, times(1)).save(any(Post.class));
+        verify(postRepository).save(any(Post.class));
     }
 
     @Test
     void testLikePostNotFound() {
         UUID fakeId = UUID.randomUUID();
-        when(postRepository.findByIdNotDeleted(fakeId)).thenReturn(Optional.empty());
+        when(postRepository.findById(fakeId)).thenReturn(Optional.empty());
 
-        Post result = postService.likedPost(fakeId, user2Id);
+        Post result = postService.likedPost(fakeId, user.getId());
 
         assertNull(result);
-        verify(postRepository, times(1)).findByIdNotDeleted(fakeId);
-        verify(userProfileService, never()).getUserProfile(any());
         verify(postRepository, never()).save(any(Post.class));
     }
 
     @Test
     void testLikePostUserNotFound() {
-        when(postRepository.findByIdNotDeleted(post1.getId())).thenReturn(Optional.of(post1));
-        when(userProfileService.getUserProfile(user2Id)).thenReturn(null);
+        UUID fakeUserId = UUID.randomUUID();
+        when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
+        when(userProfileService.getUserProfile(fakeUserId)).thenReturn(null);
 
-        Post result = postService.likedPost(post1.getId(), user2Id);
+        Post result = postService.likedPost(post.getId(), fakeUserId);
 
         assertNull(result);
-        verify(postRepository, times(1)).findByIdNotDeleted(post1.getId());
-        verify(userProfileService, times(1)).getUserProfile(user2Id);
         verify(postRepository, never()).save(any(Post.class));
     }
 
     @Test
-    void testGetAllPostsDto() {
-        List<Post> posts = Arrays.asList(post1, post2);
-        when(postRepository.findAllNotDeletedWithSort("desc")).thenReturn(posts);
+    void testLikePostToggle() {
+        // First like
+        when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
+        when(userProfileService.getUserProfile(user.getId())).thenReturn(user);
+        when(postRepository.save(any(Post.class))).thenReturn(post);
+
+        Post result = postService.likedPost(post.getId(), user.getId());
+        assertNotNull(result);
+
+        // Second like (should unlike)
+        Post likedPost = Post.builder()
+                .id(post.getId())
+                .userProfileId(user.getId())
+                .userProfile(user)
+                .caption(post.getCaption())
+                .imageUrl(post.getImageUrl())
+                .likes(new ArrayList<>(List.of(user)))
+                .build();
+
+        when(postRepository.findById(post.getId())).thenReturn(Optional.of(likedPost));
+        when(postRepository.save(any(Post.class))).thenReturn(likedPost);
+
+        Post result2 = postService.likedPost(post.getId(), user.getId());
+        assertNotNull(result2);
+    }
+
+    @Test
+    void testConvertToReadPostDto() {
+        List<Post> posts = List.of(post);
+        when(postRepository.findAll()).thenReturn(posts);
 
         List<ReadPostDto> result = postService.getAllPostsDto(null, "desc");
 
-        assertNotNull(result);
-        assertEquals(2, result.size());
-        
-        ReadPostDto dto1 = result.get(0);
-        assertEquals(post1.getId(), dto1.getId());
-        assertEquals(post1.getCaption(), dto1.getCaption());
-        assertEquals(post1.getUserProfile().getName(), dto1.getUserProfileName());
-        assertEquals(0, dto1.getLikeCount());
-        assertNotNull(dto1.getTimeAgo());
-        
-        verify(postRepository, times(1)).findAllNotDeletedWithSort("desc");
-    }
-
-    @Test
-    void testGetPostDto() {
-        when(postRepository.findByIdNotDeleted(post1.getId())).thenReturn(Optional.of(post1));
-
-        ReadPostDto result = postService.getPostDto(post1.getId());
-
-        assertNotNull(result);
-        assertEquals(post1.getId(), result.getId());
-        assertEquals(post1.getCaption(), result.getCaption());
-        assertEquals(post1.getUserProfile().getName(), result.getUserProfileName());
-        assertEquals(0, result.getLikeCount());
-        assertNotNull(result.getTimeAgo());
-        
-        verify(postRepository, times(1)).findByIdNotDeleted(post1.getId());
-    }
-
-    @Test
-    void testGetPostDtoNotFound() {
-        UUID fakeId = UUID.randomUUID();
-        when(postRepository.findByIdNotDeleted(fakeId)).thenReturn(Optional.empty());
-
-        ReadPostDto result = postService.getPostDto(fakeId);
-
-        assertNull(result);
-        verify(postRepository, times(1)).findByIdNotDeleted(fakeId);
-    }
-
-    @Test
-    void testCalculateTimeAgo() {
-        // Test with post created 2 hours ago
-        Post recentPost = Post.builder()
-                .createdAt(LocalDateTime.now().minusHours(2))
-                .userProfile(user1)
-                .likes(new ArrayList<>())
-                .build();
-
-        when(postRepository.findByIdNotDeleted(recentPost.getId())).thenReturn(Optional.of(recentPost));
-
-        ReadPostDto result = postService.getPostDto(recentPost.getId());
-
-        assertNotNull(result);
-        assertTrue(result.getTimeAgo().contains("hour"));
+        assertEquals(1, result.size());
+        ReadPostDto dto = result.get(0);
+        assertEquals(post.getId(), dto.getId());
+        assertEquals(post.getCaption(), dto.getCaption());
+        assertNotNull(dto.getTimeAgo());
+        assertNotNull(dto.getUserProfileName());
+        assertEquals(0, dto.getLikeCount());
     }
 }

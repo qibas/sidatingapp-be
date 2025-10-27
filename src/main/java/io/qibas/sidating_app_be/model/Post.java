@@ -16,15 +16,16 @@ import java.util.List;
 @Builder
 @Entity
 @Table(name = "posts")
+
 public class Post {
     @Id
     private UUID id;
 
-    @Column(name = "userProfileId", nullable = false)
+    @Column(name = "user_profile_id")
     private UUID userProfileId;
 
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "id_user", referencedColumnName = "id")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_profile_id", insertable = false, updatable = false)
     private UserProfile userProfile;
 
     @Column(name = "imageUrl", nullable = false)
@@ -35,6 +36,7 @@ public class Post {
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+    
     
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
@@ -48,7 +50,7 @@ public class Post {
     private LocalDateTime updatedAt;
 
     @Column(name = "is_active")
-    private boolean isActive;
+    private Boolean isActive;
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;

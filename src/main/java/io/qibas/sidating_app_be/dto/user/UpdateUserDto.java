@@ -8,46 +8,49 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
 
 @Data
 @Builder
-@NoArgsConstructor
 @AllArgsConstructor
+@NoArgsConstructor
 public class UpdateUserDto {
-    
-    @NotNull(message = "User ID is required")
+    @NotNull(message = "ID is required")
     private UUID id;
-    
-    @NotEmpty(message = "Name is required")
-    @Size(min = 2, max = 100, message = "Name must be between 2 and 100 characters")
+
+    @NotBlank(message = "Name is required")
     private String name;
-    
-    @NotEmpty(message = "Nickname is required")
-    @Size(min = 2, max = 50, message = "Nickname must be between 2 and 50 characters")
-    @Pattern(regexp = "^[a-zA-Z0-9_]+$", message = "Nickname can only contain letters, numbers, and underscores")
+
+    @NotBlank(message = "Nickname is required")
     private String nickname;
-    
-    @NotNull(message = "Birth date is required")
-    @Past(message = "Birth date must be in the past")
+
+    @NotNull(message = "Birthdate is required")
+    @Past(message = "Birthdate must be in the past")
+    @DateTimeFormat(pattern = "yyyy-MM-dd")
     private LocalDate birthdate;
-    
-    @NotEmpty(message = "Email is required")
-    @Email(message = "Email must be valid")
-    private String email;
-    
-    @NotEmpty(message = "Phone number is required")
-    @Size(min = 10, max = 15, message = "Phone number must be between 10 and 15 characters")
-    private String phoneNumber;
-    
-    @NotEmpty(message = "Gender is required")
-    @Pattern(regexp = "MALE|FEMALE|OTHER", message = "Gender must be MALE, FEMALE, or OTHER")
-    private String gender;
-    
-    private String location;
-    private String bio;
+
+    @Size(max = 500, message = "Hobbies must not exceed 500 characters")
     private String hobbies;
+
+    @NotBlank(message = "Gender is required")
+    private String gender;
+
+    @Size(max = 100, message = "Location must not exceed 100 characters")
+    private String location;
+
+    @Size(max = 1000, message = "Bio must not exceed 1000 characters")
+    private String bio;
+
+    @NotBlank(message = "Email is required")
+    @Email(message = "Email must be valid")
+    @Size(max = 100, message = "Email must not exceed 100 characters")
+    private String email;
+
+    @NotBlank(message = "Phone number is required")
+    private String phoneNumber;
+
+    @Size(max = 500, message = "Interests must not exceed 500 characters")
     private String interests;
-    
-    @NotNull(message = "Active status is required")
-    private Boolean isActive;
+
+    private boolean isActive;
 }
