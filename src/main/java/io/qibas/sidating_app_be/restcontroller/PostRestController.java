@@ -280,4 +280,19 @@ public class PostRestController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
+
+
+
+    @GetMapping("/count")
+    public ResponseEntity<BaseResponseDTO<Integer>> count() {
+        BaseResponseDTO<Integer> response = new BaseResponseDTO<>();
+        int countUser =  userProfileRepository.findAll().size();
+
+        response.setData(countUser);
+        response.setMessage("Successfull count");
+        response.setTimestamp(new Date());
+        response.setStatus(HttpStatus.OK.value());
+
+        return ResponseEntity.ok(response);
+    }
 }
