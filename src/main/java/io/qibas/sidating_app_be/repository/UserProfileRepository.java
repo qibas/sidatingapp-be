@@ -22,6 +22,5 @@ public interface UserProfileRepository extends JpaRepository<UserProfile, UUID> 
     @Query("SELECT u FROM UserProfile u WHERE u.name LIKE %:name% AND u.deletedAt IS NULL AND (u.isActive IS NULL OR u.isActive = true)")
     List<UserProfile> findByNameContainingIgnoreCaseAndIsActiveTrueAndDeletedAtIsNull(@Param("name") String name);
 
-    @Override
-    List<UserProfile> findAll();
+    UserProfile findByUsername(String username);
 }

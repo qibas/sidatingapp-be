@@ -10,13 +10,15 @@ import java.util.List;
 import java.util.UUID;
 
 public interface PostRestService {
+    
     List<PostResponseDTO> getAllPosts();    
     List<PostResponseDTO> getPostByUserId(UUID userProfileId);
     List<PostResponseDTO> getPostByDate(String dateString);
     List<PostResponseDTO> getPostByUserIdAndDate(UUID userId, String dateString);
     PostResponseDTO getPostById(UUID id);
-    PostResponseDTO deletePost(DeletePostDto deletePostDto);
+    void deletePost(DeletePostDto deletePostDto);
     PostResponseDTO createPost(CreatePostRequestDto createPostRequestDto);
     PostResponseDTO updatePost(UpdatePostRequestDto updatePostRequestDto);
-    PostResponseDTO likePost(LikePostDto likePostDto);
+    void likePost(LikePostDto likePostDto);
+    List<PostResponseDTO> getPostBySorting(String sortBy);
 }

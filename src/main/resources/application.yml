@@ -1,0 +1,4 @@
+sidating-app-be:
+  app:
+    jwtSecret: "${JWT_SECRET_KEY}"
+    jwtExpirationMs: 86400000

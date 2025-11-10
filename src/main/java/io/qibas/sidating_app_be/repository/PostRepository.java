@@ -15,7 +15,6 @@ public interface PostRepository extends JpaRepository<Post, UUID>{
     @Query("SELECT p FROM Post p WHERE p.userProfileId = :userProfileId AND p.deletedAt IS NULL")
     List<Post> findByUserProfileId(@Param("userProfileId") UUID userProfileId);
     
-    // 2. Find posts by date range (not deleted)
     @Query("SELECT p FROM Post p WHERE p.createdAt BETWEEN :startDate AND :endDate AND p.deletedAt IS NULL")
     List<Post> findByCreatedAtBetween(@Param("startDate") LocalDateTime startDate, 
                                      @Param("endDate") LocalDateTime endDate);
@@ -29,7 +28,6 @@ public interface PostRepository extends JpaRepository<Post, UUID>{
     @Query("SELECT p FROM Post p WHERE p.deletedAt IS NULL")
     List<Post> findAllNotDeleted();
     
-    
     @Query("SELECT p FROM Post p LEFT JOIN FETCH p.userProfile WHERE p.deletedAt IS NULL AND p.id = :id")
     Optional<Post> findByIdNotDeleted(@Param("id") UUID id);
     
@@ -38,7 +36,6 @@ public interface PostRepository extends JpaRepository<Post, UUID>{
            "CASE WHEN :sort = 'asc' THEN p.createdAt END ASC, " +
            "CASE WHEN :sort = 'desc' THEN p.createdAt END DESC")
     List<Post> findByUserProfileIdNotDeletedWithSort(@Param("userProfileId") UUID userProfileId, @Param("sort") String sort);
-    
     
     @Query("SELECT p FROM Post p WHERE p.deletedAt IS NULL ORDER BY " +
            "CASE WHEN :sort = 'asc' THEN p.createdAt END ASC, " +

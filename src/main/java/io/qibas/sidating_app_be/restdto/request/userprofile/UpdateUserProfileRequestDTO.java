@@ -19,6 +19,16 @@ public class UpdateUserProfileRequestDTO {
     @NotNull(message = "ID is required")
     private UUID id;
 
+    @NotBlank(message = "Username is required")
+    private String username;
+
+    @NotBlank(message = "Password is required")
+    @Size(min = 6, message = "Password must be at least 6 characters")
+    private String password;
+
+    @NotBlank(message = "Role name is required")
+    private String roleName;
+
     @NotBlank(message = "Name is required")
     private String name;
 
