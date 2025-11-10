@@ -1,16 +1,12 @@
 package io.qibas.sidating_app_be.restcontroller;
 
-import io.qibas.sidating_app_be.model.UserProfile;
-import io.qibas.sidating_app_be.repository.UserProfileRepository;
-import io.qibas.sidating_app_be.restcontroller.PostRestController;
-import io.qibas.sidating_app_be.restdto.request.post.CreatePostRequestDto;
-import io.qibas.sidating_app_be.restdto.request.post.DeletePostDto;
-import io.qibas.sidating_app_be.restdto.request.post.LikePostDto;
-import io.qibas.sidating_app_be.restdto.request.post.UpdatePostRequestDto;
+import io.qibas.sidating_app_be.restdto.request.post.*;
 import io.qibas.sidating_app_be.restdto.response.BaseResponseDTO;
 import io.qibas.sidating_app_be.restdto.response.post.PostResponseDTO;
 import io.qibas.sidating_app_be.restservice.PostRestService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -25,16 +21,15 @@ import java.time.LocalDateTime;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class PostRestControllerTest {
+@DisplayName("PostRestController Tests")
+class PostRestControllerImplTest {
 
     @Mock
     private PostRestService postRestService;
-
-    @Mock
-    private UserProfileRepository userProfileRepository;
 
     @Mock
     private BindingResult bindingResult;
@@ -42,456 +37,508 @@ class PostRestControllerTest {
     @InjectMocks
     private PostRestController postRestController;
 
-    private UUID testUserId;
     private UUID testPostId;
-    private PostResponseDTO testPostResponse;
+    private UUID testUserId;
+    private PostResponseDTO mockPostResponse;
 
     @BeforeEach
     void setUp() {
-        testUserId = UUID.randomUUID();
         testPostId = UUID.randomUUID();
+        testUserId = UUID.randomUUID();
 
-        testPostResponse = PostResponseDTO.builder()
+        mockPostResponse = PostResponseDTO.builder()
                 .id(testPostId)
                 .userProfileId(testUserId)
                 .userProfileName("Test User")
-                .imageUrl("http://example.com/image.jpg")
-                .caption("Test Caption")
+                .caption("Test caption")
+                .imageUrl("https://example.com/image.jpg")
                 .createdAt(LocalDateTime.now())
-                .likes(Arrays.asList("user1", "user2"))
-                .likeCount(2)
+                .likes(new ArrayList<>())
+                .likeCount(0)
                 .timeAgo("2 hours ago")
                 .build();
     }
 
-    @Test
-    void testGetAllPost_NoFilters() {
-        List<PostResponseDTO> posts = Arrays.asList(testPostResponse);
-        when(postRestService.getAllPosts()).thenReturn(posts);
+    @Nested
+    @DisplayName("GET /api/posts - getAllPost")
+    class GetAllPostTests {
 
-        ResponseEntity<BaseResponseDTO<List<PostResponseDTO>>> response =
-                postRestController.getAllPost(null, null);
+        @Test
+        @DisplayName("Should return all posts with 200 status")
+        void testGetAllPost_NoFilter_Success() {
+            List<PostResponseDTO> posts = Arrays.asList(mockPostResponse);
+            when(postRestService.getAllPosts()).thenReturn(posts);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(1, response.getBody().getData().size());
-        verify(postRestService, times(1)).getAllPosts();
+            ResponseEntity<BaseResponseDTO<List<PostResponseDTO>>> response = 
+                postRestController.getAllPost(null, null, null);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertEquals(200, response.getBody().getStatus());
+            assertEquals("Posts retrieved successfully", response.getBody().getMessage());
+            assertEquals(1, response.getBody().getData().size());
+            verify(postRestService, times(1)).getAllPosts();
+        }
+
+        @Test
+        @DisplayName("Should filter posts by userId")
+        void testGetAllPost_FilterByUserId() {
+            List<PostResponseDTO> posts = Arrays.asList(mockPostResponse);
+            when(postRestService.getPostByUserId(testUserId)).thenReturn(posts);
+
+            ResponseEntity<BaseResponseDTO<List<PostResponseDTO>>> response = 
+                postRestController.getAllPost(testUserId, null, null);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(1, response.getBody().getData().size());
+            verify(postRestService, times(1)).getPostByUserId(testUserId);
+        }
+
+        @Test
+        @DisplayName("Should filter posts by date")
+        void testGetAllPost_FilterByDate() {
+            String date = "2025-11-06";
+            List<PostResponseDTO> posts = Arrays.asList(mockPostResponse);
+            when(postRestService.getPostByDate(date)).thenReturn(posts);
+
+            ResponseEntity<BaseResponseDTO<List<PostResponseDTO>>> response = 
+                postRestController.getAllPost(null, date, null);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(1, response.getBody().getData().size());
+            verify(postRestService, times(1)).getPostByDate(date);
+        }
+
+        @Test
+        @DisplayName("Should filter posts by userId and date")
+        void testGetAllPost_FilterByUserIdAndDate() {
+            String date = "2025-11-06";
+            List<PostResponseDTO> posts = Arrays.asList(mockPostResponse);
+            when(postRestService.getPostByUserIdAndDate(testUserId, date)).thenReturn(posts);
+
+            ResponseEntity<BaseResponseDTO<List<PostResponseDTO>>> response = 
+                postRestController.getAllPost(testUserId, date, null);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(1, response.getBody().getData().size());
+            verify(postRestService, times(1)).getPostByUserIdAndDate(testUserId, date);
+        }
+
+        @Test
+        @DisplayName("Should sort posts by sortBy parameter")
+        void testGetAllPost_SortBy() {
+            List<PostResponseDTO> posts = Arrays.asList(mockPostResponse);
+            when(postRestService.getPostBySorting("newest")).thenReturn(posts);
+
+            ResponseEntity<BaseResponseDTO<List<PostResponseDTO>>> response = 
+                postRestController.getAllPost(null, null, "newest");
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(1, response.getBody().getData().size());
+            verify(postRestService, times(1)).getPostBySorting("newest");
+        }
+
+        @Test
+        @DisplayName("Should return empty list when no posts exist")
+        void testGetAllPost_Empty() {
+            when(postRestService.getAllPosts()).thenReturn(new ArrayList<>());
+
+            ResponseEntity<BaseResponseDTO<List<PostResponseDTO>>> response = 
+                postRestController.getAllPost(null, null, null);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertTrue(response.getBody().getData().isEmpty());
+        }
     }
 
-    @Test
-    void testGetAllPost_WithUserId() {
-        List<PostResponseDTO> posts = Arrays.asList(testPostResponse);
-        when(postRestService.getPostByUserId(testUserId)).thenReturn(posts);
+    @Nested
+    @DisplayName("GET /api/posts/{id} - getPost")
+    class GetPostTests {
 
-        ResponseEntity<BaseResponseDTO<List<PostResponseDTO>>> response =
-                postRestController.getAllPost(testUserId, null);
+        @Test
+        @DisplayName("Should return post detail with 200 status")
+        void testGetPost_Success() {
+            when(postRestService.getPostById(testPostId)).thenReturn(mockPostResponse);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(1, response.getBody().getData().size());
-        verify(postRestService, times(1)).getPostByUserId(testUserId);
+            ResponseEntity<BaseResponseDTO<PostResponseDTO>> response = 
+                postRestController.getPost(testPostId);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertEquals(200, response.getBody().getStatus());
+            assertEquals("Post retrieved successfully", response.getBody().getMessage());
+            assertEquals(testPostId, response.getBody().getData().getId());
+            verify(postRestService, times(1)).getPostById(testPostId);
+        }
+
+        @Test
+        @DisplayName("Should return 404 when post not found")
+        void testGetPost_NotFound() {
+            when(postRestService.getPostById(testPostId)).thenReturn(null);
+
+            ResponseEntity<BaseResponseDTO<PostResponseDTO>> response = 
+                postRestController.getPost(testPostId);
+
+            assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+            assertEquals(404, response.getBody().getStatus());
+            assertTrue(response.getBody().getMessage().contains("not found"));
+            assertNull(response.getBody().getData());
+        }
+
+        @Test
+        @DisplayName("Should handle service exception gracefully")
+        void testGetPost_Exception() {
+            when(postRestService.getPostById(testPostId))
+                .thenThrow(new RuntimeException("Database error"));
+
+            ResponseEntity<BaseResponseDTO<PostResponseDTO>> response = 
+                postRestController.getPost(testPostId);
+
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertEquals(500, response.getBody().getStatus());
+        }
     }
 
-    @Test
-    void testGetAllPost_WithDate() {
-        String date = "2024-01-15";
-        List<PostResponseDTO> posts = Arrays.asList(testPostResponse);
-        when(postRestService.getPostByDate(date)).thenReturn(posts);
+    @Nested
+    @DisplayName("POST /api/posts/create - createPost")
+    class CreatePostTests {
 
-        ResponseEntity<BaseResponseDTO<List<PostResponseDTO>>> response =
-                postRestController.getAllPost(null, date);
+        @Test
+        @DisplayName("Should create post with 201 status")
+        void testCreatePost_Success() {
+            CreatePostRequestDto createDto = CreatePostRequestDto.builder()
+                    .imageUrl("https://example.com/new.jpg")
+                    .caption("New post")
+                    .build();
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(1, response.getBody().getData().size());
-        verify(postRestService, times(1)).getPostByDate(date);
-    }
+            when(bindingResult.hasFieldErrors()).thenReturn(false);
+            when(postRestService.createPost(any(CreatePostRequestDto.class)))
+                    .thenReturn(mockPostResponse);
 
-    @Test
-    void testGetAllPost_WithUserIdAndDate() {
-        String date = "2024-01-15";
-        List<PostResponseDTO> posts = Arrays.asList(testPostResponse);
-        when(postRestService.getPostByUserIdAndDate(testUserId, date)).thenReturn(posts);
-
-        ResponseEntity<BaseResponseDTO<List<PostResponseDTO>>> response =
-                postRestController.getAllPost(testUserId, date);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(1, response.getBody().getData().size());
-        verify(postRestService, times(1)).getPostByUserIdAndDate(testUserId, date);
-    }
-
-    @Test
-    void testGetPostDetail_Success() {
-        when(postRestService.getPostById(testPostId)).thenReturn(testPostResponse);
-
-        ResponseEntity<BaseResponseDTO<PostResponseDTO>> response =
-                postRestController.getPostDetail(testPostId);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(testPostId, response.getBody().getData().getId());
-        verify(postRestService, times(1)).getPostById(testPostId);
-    }
-
-    @Test
-    void testGetPostDetail_NotFound() {
-        when(postRestService.getPostById(testPostId)).thenReturn(null);
-
-        ResponseEntity<BaseResponseDTO<PostResponseDTO>> response =
-                postRestController.getPostDetail(testPostId);
-
-        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertNull(response.getBody().getData());
-        assertTrue(response.getBody().getMessage().contains("not found"));
-    }
-
-    @Test
-    void testGetPostDetail_Exception() {
-        when(postRestService.getPostById(testPostId)).thenThrow(new RuntimeException("Database error"));
-
-        ResponseEntity<BaseResponseDTO<PostResponseDTO>> response =
-                postRestController.getPostDetail(testPostId);
-
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertNull(response.getBody().getData());
-        assertTrue(response.getBody().getMessage().contains("Failed to retrieve post"));
-    }
-
-    @Test
-    void testCreatePost_Success() {
-        CreatePostRequestDto createDto = new CreatePostRequestDto();
-        createDto.setUserProfileId(testUserId);
-        createDto.setImageUrl("http://example.com/new.jpg");
-        createDto.setCaption("New post");
-
-        when(bindingResult.hasErrors()).thenReturn(false);
-        when(postRestService.createPost(createDto)).thenReturn(testPostResponse);
-
-        ResponseEntity<BaseResponseDTO<PostResponseDTO>> response =
+            ResponseEntity<BaseResponseDTO<PostResponseDTO>> response = 
                 postRestController.createPost(createDto, bindingResult);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(testPostId, response.getBody().getData().getId());
-        verify(postRestService, times(1)).createPost(createDto);
-    }
+            assertEquals(HttpStatus.CREATED, response.getStatusCode());
+            assertEquals(201, response.getBody().getStatus());
+            assertEquals("Post created successfully", response.getBody().getMessage());
+            assertNotNull(response.getBody().getData());
+            verify(postRestService, times(1)).createPost(any());
+        }
 
-    @Test
-    void testCreatePost_ValidationError() {
-        CreatePostRequestDto createDto = new CreatePostRequestDto();
-        FieldError fieldError = new FieldError("createPostRequestDto", "caption", "required");
+        @Test
+        @DisplayName("Should return 400 when validation fails")
+        void testCreatePost_ValidationError() {
+            CreatePostRequestDto createDto = CreatePostRequestDto.builder().build();
+            FieldError error = new FieldError("createDto", "caption", "required");
 
-        when(bindingResult.hasErrors()).thenReturn(true);
-        when(bindingResult.getFieldErrors()).thenReturn(Arrays.asList(fieldError));
+            when(bindingResult.hasFieldErrors()).thenReturn(true);
+            when(bindingResult.getFieldErrors()).thenReturn(Arrays.asList(error));
 
-        ResponseEntity<BaseResponseDTO<PostResponseDTO>> response =
+            ResponseEntity<BaseResponseDTO<PostResponseDTO>> response = 
                 postRestController.createPost(createDto, bindingResult);
 
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertNull(response.getBody().getData());
-        verify(postRestService, never()).createPost(any());
-    }
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertEquals(400, response.getBody().getStatus());
+            assertTrue(response.getBody().getMessage().contains("required"));
+            verify(postRestService, never()).createPost(any());
+        }
 
-    @Test
-    void testCreatePost_UserNotFound() {
-        CreatePostRequestDto createDto = new CreatePostRequestDto();
-        createDto.setUserProfileId(testUserId);
+        @Test
+        @DisplayName("Should return 500 when user not found")
+        void testCreatePost_UserNotFound() {
+            CreatePostRequestDto createDto = CreatePostRequestDto.builder()
+                    .imageUrl("https://example.com/new.jpg")
+                    .caption("New post")
+                    .build();
 
-        when(bindingResult.hasErrors()).thenReturn(false);
-        when(postRestService.createPost(createDto)).thenReturn(null);
+            when(bindingResult.hasFieldErrors()).thenReturn(false);
+            when(postRestService.createPost(any())).thenReturn(null);
 
-        ResponseEntity<BaseResponseDTO<PostResponseDTO>> response =
+            ResponseEntity<BaseResponseDTO<PostResponseDTO>> response = 
                 postRestController.createPost(createDto, bindingResult);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertNull(response.getBody().getData());
-        assertTrue(response.getBody().getMessage().contains("not found"));
-    }
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertEquals(500, response.getBody().getStatus());
+            assertTrue(response.getBody().getMessage().contains("Gagal"));
+        }
 
-    @Test
-    void testCreatePost_Exception() {
-        CreatePostRequestDto createDto = new CreatePostRequestDto();
-        createDto.setUserProfileId(testUserId);
+        @Test
+        @DisplayName("Should handle IllegalArgumentException from service")
+        void testCreatePost_IllegalArgument() {
+            CreatePostRequestDto createDto = CreatePostRequestDto.builder()
+                    .imageUrl("https://example.com/new.jpg")
+                    .caption("New post")
+                    .build();
 
-        when(bindingResult.hasErrors()).thenReturn(false);
-        when(postRestService.createPost(createDto)).thenThrow(new RuntimeException("Database error"));
+            when(bindingResult.hasFieldErrors()).thenReturn(false);
+            when(postRestService.createPost(any()))
+                    .thenThrow(new IllegalArgumentException("User not found"));
 
-        ResponseEntity<BaseResponseDTO<PostResponseDTO>> response =
+            ResponseEntity<BaseResponseDTO<PostResponseDTO>> response = 
                 postRestController.createPost(createDto, bindingResult);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertNull(response.getBody().getData());
-        assertTrue(response.getBody().getMessage().contains("Failed to create post"));
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertEquals(500, response.getBody().getStatus());
+            assertTrue(response.getBody().getMessage().contains("User not found"));
+        }
     }
 
-    @Test
-    void testUpdatePost_Success() {
-        UpdatePostRequestDto updateDto = new UpdatePostRequestDto();
-        updateDto.setId(testPostId);
-        updateDto.setCaption("Updated caption");
+    @Nested
+    @DisplayName("PUT /api/posts/update - updatePost")
+    class UpdatePostTests {
 
-        when(bindingResult.hasErrors()).thenReturn(false);
-        when(postRestService.updatePost(updateDto)).thenReturn(testPostResponse);
+        @Test
+        @DisplayName("Should update post with 200 status")
+        void testUpdatePost_Success() {
+            UpdatePostRequestDto updateDto = UpdatePostRequestDto.builder()
+                    .id(testPostId)
+                    .caption("Updated caption")
+                    .imageUrl("https://example.com/updated.jpg")
+                    .isActive(true)
+                    .build();
 
-        ResponseEntity<BaseResponseDTO<PostResponseDTO>> response =
+            when(bindingResult.hasFieldErrors()).thenReturn(false);
+            when(postRestService.updatePost(any(UpdatePostRequestDto.class)))
+                    .thenReturn(mockPostResponse);
+
+            ResponseEntity<BaseResponseDTO<PostResponseDTO>> response = 
                 postRestController.updatePost(updateDto, bindingResult);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(testPostId, response.getBody().getData().getId());
-        verify(postRestService, times(1)).updatePost(updateDto);
-    }
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(200, response.getBody().getStatus());
+            assertEquals("Post updated successfully", response.getBody().getMessage());
+            assertNotNull(response.getBody().getData());
+            verify(postRestService, times(1)).updatePost(any());
+        }
 
-    @Test
-    void testUpdatePost_ValidationError() {
-        UpdatePostRequestDto updateDto = new UpdatePostRequestDto();
-        FieldError fieldError = new FieldError("updatePostRequestDto", "id", "required");
+        @Test
+        @DisplayName("Should return 400 when validation fails")
+        void testUpdatePost_ValidationError() {
+            UpdatePostRequestDto updateDto = UpdatePostRequestDto.builder().build();
+            FieldError error = new FieldError("updateDto", "id", "required");
 
-        when(bindingResult.hasErrors()).thenReturn(true);
-        when(bindingResult.getFieldErrors()).thenReturn(Arrays.asList(fieldError));
+            when(bindingResult.hasFieldErrors()).thenReturn(true);
+            when(bindingResult.getFieldErrors()).thenReturn(Arrays.asList(error));
 
-        ResponseEntity<BaseResponseDTO<PostResponseDTO>> response =
+            ResponseEntity<BaseResponseDTO<PostResponseDTO>> response = 
                 postRestController.updatePost(updateDto, bindingResult);
 
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertNull(response.getBody().getData());
-        verify(postRestService, never()).updatePost(any());
-    }
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            verify(postRestService, never()).updatePost(any());
+        }
 
-    @Test
-    void testUpdatePost_NotFound() {
-        UpdatePostRequestDto updateDto = new UpdatePostRequestDto();
-        updateDto.setId(testPostId);
+        @Test
+        @DisplayName("Should return 500 when post not found")
+        void testUpdatePost_PostNotFound() {
+            UpdatePostRequestDto updateDto = UpdatePostRequestDto.builder()
+                    .id(testPostId)
+                    .caption("Updated")
+                    .build();
 
-        when(bindingResult.hasErrors()).thenReturn(false);
-        when(postRestService.updatePost(updateDto)).thenReturn(null);
+            when(bindingResult.hasFieldErrors()).thenReturn(false);
+            when(postRestService.updatePost(any())).thenReturn(null);
 
-        ResponseEntity<BaseResponseDTO<PostResponseDTO>> response =
+            ResponseEntity<BaseResponseDTO<PostResponseDTO>> response = 
                 postRestController.updatePost(updateDto, bindingResult);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertNull(response.getBody().getData());
-        assertTrue(response.getBody().getMessage().contains("not found"));
-    }
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertTrue(response.getBody().getMessage().contains("not found"));
+        }
 
-    @Test
-    void testUpdatePost_Exception() {
-        UpdatePostRequestDto updateDto = new UpdatePostRequestDto();
-        updateDto.setId(testPostId);
+        @Test
+        @DisplayName("Should handle SecurityException from service")
+        void testUpdatePost_Unauthorized() {
+            UpdatePostRequestDto updateDto = UpdatePostRequestDto.builder()
+                    .id(testPostId)
+                    .caption("Hacked!")
+                    .build();
 
-        when(bindingResult.hasErrors()).thenReturn(false);
-        when(postRestService.updatePost(updateDto)).thenThrow(new RuntimeException("Database error"));
+            when(bindingResult.hasFieldErrors()).thenReturn(false);
+            when(postRestService.updatePost(any()))
+                    .thenThrow(new SecurityException("Not authorized"));
 
-        ResponseEntity<BaseResponseDTO<PostResponseDTO>> response =
+            ResponseEntity<BaseResponseDTO<PostResponseDTO>> response = 
                 postRestController.updatePost(updateDto, bindingResult);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertNull(response.getBody().getData());
-        assertTrue(response.getBody().getMessage().contains("Failed to update post"));
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertTrue(response.getBody().getMessage().contains("Not authorized"));
+        }
     }
 
-    @Test
-    void testDeletePost_Success() {
-        DeletePostDto deleteDto = new DeletePostDto();
-        deleteDto.setId(testPostId);
+    @Nested
+    @DisplayName("DELETE /api/posts/delete - deletePost")
+    class DeletePostTests {
 
-        when(bindingResult.hasErrors()).thenReturn(false);
-        when(postRestService.deletePost(deleteDto)).thenReturn(testPostResponse);
+        @Test
+        @DisplayName("Should delete post with 200 status")
+        void testDeletePost_Success() {
+            DeletePostDto deleteDto = DeletePostDto.builder().id(testPostId).build();
 
-        ResponseEntity<BaseResponseDTO<Void>> response =
+            when(bindingResult.hasFieldErrors()).thenReturn(false);
+            when(postRestService.getPostById(testPostId)).thenReturn(mockPostResponse);
+            doNothing().when(postRestService).deletePost(any());
+
+            ResponseEntity<BaseResponseDTO<Void>> response = 
                 postRestController.deletePost(deleteDto, bindingResult);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().getMessage().contains("deleted successfully"));
-        verify(postRestService, times(1)).deletePost(deleteDto);
-    }
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(200, response.getBody().getStatus());
+            assertEquals("Post deleted successfully", response.getBody().getMessage());
+            verify(postRestService, times(1)).deletePost(any());
+        }
 
-    @Test
-    void testDeletePost_ValidationError() {
-        DeletePostDto deleteDto = new DeletePostDto();
-        FieldError fieldError = new FieldError("deletePostDto", "id", "required");
+        @Test
+        @DisplayName("Should return 400 when validation fails")
+        void testDeletePost_ValidationError() {
+            DeletePostDto deleteDto = DeletePostDto.builder().build();
+            FieldError error = new FieldError("deleteDto", "id", "required");
 
-        when(bindingResult.hasErrors()).thenReturn(true);
-        when(bindingResult.getFieldErrors()).thenReturn(Arrays.asList(fieldError));
+            when(bindingResult.hasFieldErrors()).thenReturn(true);
+            when(bindingResult.getFieldErrors()).thenReturn(Arrays.asList(error));
 
-        ResponseEntity<BaseResponseDTO<Void>> response =
+            ResponseEntity<BaseResponseDTO<Void>> response = 
                 postRestController.deletePost(deleteDto, bindingResult);
 
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-        verify(postRestService, never()).deletePost(any());
-    }
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            verify(postRestService, never()).deletePost(any());
+        }
 
-    @Test
-    void testDeletePost_NotFound() {
-        DeletePostDto deleteDto = new DeletePostDto();
-        deleteDto.setId(testPostId);
+        @Test
+        @DisplayName("Should return 500 when post not found")
+        void testDeletePost_PostNotFound() {
+            DeletePostDto deleteDto = DeletePostDto.builder().id(testPostId).build();
 
-        when(bindingResult.hasErrors()).thenReturn(false);
-        when(postRestService.deletePost(deleteDto)).thenReturn(null);
+            when(bindingResult.hasFieldErrors()).thenReturn(false);
+            when(postRestService.getPostById(testPostId)).thenReturn(null);
 
-        ResponseEntity<BaseResponseDTO<Void>> response =
+            ResponseEntity<BaseResponseDTO<Void>> response = 
                 postRestController.deletePost(deleteDto, bindingResult);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().getMessage().contains("not found"));
-    }
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertTrue(response.getBody().getMessage().contains("not found"));
+            verify(postRestService, never()).deletePost(any());
+        }
 
-    @Test
-    void testDeletePost_Exception() {
-        DeletePostDto deleteDto = new DeletePostDto();
-        deleteDto.setId(testPostId);
+        @Test
+        @DisplayName("Should handle SecurityException from service")
+        void testDeletePost_Unauthorized() {
+            DeletePostDto deleteDto = DeletePostDto.builder().id(testPostId).build();
 
-        when(bindingResult.hasErrors()).thenReturn(false);
-        when(postRestService.deletePost(deleteDto)).thenThrow(new RuntimeException("Database error"));
+            when(bindingResult.hasFieldErrors()).thenReturn(false);
+            when(postRestService.getPostById(testPostId)).thenReturn(mockPostResponse);
+            doThrow(new SecurityException("Not authorized"))
+                    .when(postRestService).deletePost(any());
 
-        ResponseEntity<BaseResponseDTO<Void>> response =
+            ResponseEntity<BaseResponseDTO<Void>> response = 
                 postRestController.deletePost(deleteDto, bindingResult);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().getMessage().contains("Failed to delete post"));
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertTrue(response.getBody().getMessage().contains("Not authorized"));
+        }
     }
 
-    @Test
-    void testLikePost_Success_Like() {
-        LikePostDto likeDto = new LikePostDto();
-        likeDto.setId(testPostId);
-        likeDto.setUserProfileId(testUserId);
+    @Nested
+    @DisplayName("POST /api/posts/like - likePost")
+    class LikePostTests {
 
-        UserProfile user = UserProfile.builder()
-                .id(testUserId)
-                .nickname("testuser")
-                .build();
+        @Test
+        @DisplayName("Should like post with 200 status")
+        void testLikePost_Success() {
+            LikePostDto likeDto = LikePostDto.builder().id(testPostId).build();
 
-        PostResponseDTO likedResponse = PostResponseDTO.builder()
-                .id(testPostId)
-                .likes(Arrays.asList("testuser"))
-                .build();
+            when(bindingResult.hasFieldErrors()).thenReturn(false);
+            when(postRestService.getPostById(testPostId)).thenReturn(mockPostResponse);
+            // ✅ likePost is void, so use doNothing()
+            doNothing().when(postRestService).likePost(any(LikePostDto.class));
 
-        when(bindingResult.hasErrors()).thenReturn(false);
-        when(postRestService.likePost(likeDto)).thenReturn(likedResponse);
-        when(userProfileRepository.findById(testUserId)).thenReturn(Optional.of(user));
-
-        ResponseEntity<BaseResponseDTO<Void>> response =
+            ResponseEntity<BaseResponseDTO<Void>> response = 
                 postRestController.likePost(likeDto, bindingResult);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals("Post liked successfully", response.getBody().getMessage());
-        verify(postRestService, times(1)).likePost(likeDto);
-    }
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(200, response.getBody().getStatus());
+            assertEquals("Post liked successfully", response.getBody().getMessage());
+            verify(postRestService, times(1)).likePost(any());
+        }
 
-    @Test
-    void testLikePost_Success_Unlike() {
-        LikePostDto likeDto = new LikePostDto();
-        likeDto.setId(testPostId);
-        likeDto.setUserProfileId(testUserId);
+        @Test
+        @DisplayName("Should return 400 when validation fails")
+        void testLikePost_ValidationError() {
+            LikePostDto likeDto = LikePostDto.builder().build();
+            FieldError error = new FieldError("likeDto", "id", "required");
 
-        UserProfile user = UserProfile.builder()
-                .id(testUserId)
-                .nickname("testuser")
-                .build();
+            when(bindingResult.hasFieldErrors()).thenReturn(true);
+            when(bindingResult.getFieldErrors()).thenReturn(Arrays.asList(error));
 
-        PostResponseDTO unlikedResponse = PostResponseDTO.builder()
-                .id(testPostId)
-                .likes(new ArrayList<>())
-                .build();
-
-        when(bindingResult.hasErrors()).thenReturn(false);
-        when(postRestService.likePost(likeDto)).thenReturn(unlikedResponse);
-        when(userProfileRepository.findById(testUserId)).thenReturn(Optional.of(user));
-
-        ResponseEntity<BaseResponseDTO<Void>> response =
+            ResponseEntity<BaseResponseDTO<Void>> response = 
                 postRestController.likePost(likeDto, bindingResult);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals("Post unliked successfully", response.getBody().getMessage());
-    }
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            verify(postRestService, never()).likePost(any());
+        }
 
-    @Test
-    void testLikePost_UserNotFound() {
-        LikePostDto likeDto = new LikePostDto();
-        likeDto.setId(testPostId);
-        likeDto.setUserProfileId(testUserId);
+        @Test
+        @DisplayName("Should return 400 when post ID is null")
+        void testLikePost_NullPostId() {
+            LikePostDto likeDto = LikePostDto.builder().id(null).build();
 
-        PostResponseDTO likedResponse = PostResponseDTO.builder()
-                .id(testPostId)
-                .likes(Arrays.asList("testuser"))
-                .build();
+            when(bindingResult.hasFieldErrors()).thenReturn(false);
 
-        when(bindingResult.hasErrors()).thenReturn(false);
-        when(postRestService.likePost(likeDto)).thenReturn(likedResponse);
-        when(userProfileRepository.findById(testUserId)).thenReturn(Optional.empty());
-
-        ResponseEntity<BaseResponseDTO<Void>> response =
+            ResponseEntity<BaseResponseDTO<Void>> response = 
                 postRestController.likePost(likeDto, bindingResult);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals("Post unliked successfully", response.getBody().getMessage());
-    }
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertTrue(response.getBody().getMessage().contains("Post ID is required"));
+        }
 
-    @Test
-    void testLikePost_ValidationError() {
-        LikePostDto likeDto = new LikePostDto();
-        FieldError fieldError = new FieldError("likePostDto", "id", "required");
+        @Test
+        @DisplayName("Should return 500 when post not found")
+        void testLikePost_PostNotFound() {
+            LikePostDto likeDto = LikePostDto.builder().id(testPostId).build();
 
-        when(bindingResult.hasErrors()).thenReturn(true);
-        when(bindingResult.getFieldErrors()).thenReturn(Arrays.asList(fieldError));
+            when(bindingResult.hasFieldErrors()).thenReturn(false);
+            when(postRestService.getPostById(testPostId)).thenReturn(null);
 
-        ResponseEntity<BaseResponseDTO<Void>> response =
+            ResponseEntity<BaseResponseDTO<Void>> response = 
                 postRestController.likePost(likeDto, bindingResult);
 
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-        verify(postRestService, never()).likePost(any());
-    }
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertTrue(response.getBody().getMessage().contains("not found"));
+            verify(postRestService, never()).likePost(any());
+        }
 
-    @Test
-    void testLikePost_PostNotFound() {
-        LikePostDto likeDto = new LikePostDto();
-        likeDto.setId(testPostId);
-        likeDto.setUserProfileId(testUserId);
+        @Test
+        @DisplayName("Should handle exception from service")
+        void testLikePost_Exception() {
+            LikePostDto likeDto = LikePostDto.builder().id(testPostId).build();
 
-        when(bindingResult.hasErrors()).thenReturn(false);
-        when(postRestService.likePost(likeDto)).thenReturn(null);
+            when(bindingResult.hasFieldErrors()).thenReturn(false);
+            when(postRestService.getPostById(testPostId)).thenReturn(mockPostResponse);
+            // ✅ Void method throws exception
+            doThrow(new RuntimeException("Database error"))
+                    .when(postRestService).likePost(any());
 
-        ResponseEntity<BaseResponseDTO<Void>> response =
+            ResponseEntity<BaseResponseDTO<Void>> response = 
                 postRestController.likePost(likeDto, bindingResult);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().getMessage().contains("not found"));
-    }
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertTrue(response.getBody().getMessage().contains("error occurred"));
+        }
 
-    @Test
-    void testLikePost_Exception() {
-        LikePostDto likeDto = new LikePostDto();
-        likeDto.setId(testPostId);
-        likeDto.setUserProfileId(testUserId);
+        // @Test
+        // @DisplayName("Should handle UsernameNotFoundException from service")
+        // void testLikePost_UserNotAuthenticated() {
+        //     LikePostDto likeDto = LikePostDto.builder().id(testPostId).build();
 
-        when(bindingResult.hasErrors()).thenReturn(false);
-        when(postRestService.likePost(likeDto)).thenThrow(new RuntimeException("Database error"));
+        //     when(bindingResult.hasFieldErrors()).thenReturn(false);
+        //     when(postRestService.getPostById(testPostId)).thenReturn(mockPostResponse);
+        //     doThrow(new UsernameNotFoundException("User not found"))
+        //             .when(postRestService).likePost(any());
 
-        ResponseEntity<BaseResponseDTO<Void>> response =
-                postRestController.likePost(likeDto, bindingResult);
+        //     ResponseEntity<BaseResponseDTO<Void>> response = 
+        //         postRestController.likePost(likeDto, bindingResult);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().getMessage().contains("Failed to process like"));
+        //     assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        //     assertTrue(response.getBody().getMessage().contains("User not found"));
+        // }
     }
 }

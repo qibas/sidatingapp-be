@@ -15,8 +15,8 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CreatePostRequestDto {
-    @NotNull(message = "required")
-    private UUID userProfileId;
+    // @NotNull(message = "required")
+    // private UUID userProfileId;
 
     @NotBlank(message = "required")
     @Size(max = 500, message = "must not exceed 500 characters")

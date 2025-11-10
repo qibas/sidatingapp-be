@@ -11,12 +11,11 @@ import java.util.UUID;
 import java.util.List;
 
 @Data
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
 @Entity
 @Table(name = "posts")
-
 public class Post {
     @Id
     private UUID id;

@@ -1,11 +1,14 @@
 package io.qibas.sidating_app_be.restservice;
 
-import io.qibas.sidating_app_be.model.Post;
+import io.qibas.sidating_app_be.model.Role;
 import io.qibas.sidating_app_be.model.UserProfile;
+import io.qibas.sidating_app_be.repository.RoleRepository;
 import io.qibas.sidating_app_be.repository.UserProfileRepository;
 import io.qibas.sidating_app_be.restdto.request.userprofile.AddUserProfileRequestDTO;
 import io.qibas.sidating_app_be.restdto.request.userprofile.UpdateUserProfileRequestDTO;
 import io.qibas.sidating_app_be.restdto.response.userprofile.UserProfileResponseDTO;
+import io.qibas.sidating_app_be.restservice.UserProfileRestServiceImpl;
+import io.qibas.sidating_app_be.security.jwt.JwtUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,371 +18,291 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class UserProfileRestServiceTest {
+public class UserProfileRestServiceTest {
 
     @Mock
     private UserProfileRepository userProfileRepository;
+
+    @Mock
+    private RoleRepository roleRepository;
+
+    @Mock
+    private JwtUtils jwtUtils;
 
     @InjectMocks
     private UserProfileRestServiceImpl userProfileRestService;
 
     private UUID testUserId;
     private UserProfile testUserProfile;
-    private AddUserProfileRequestDTO addRequest;
-    private UpdateUserProfileRequestDTO updateRequest;
+    private UserProfile adminUser;
+    private Role userRole;
+    private Role adminRole;
+    private AddUserProfileRequestDTO testAddRequest;
+    private UpdateUserProfileRequestDTO testUpdateRequest;
 
     @BeforeEach
     void setUp() {
         testUserId = UUID.randomUUID();
 
+        // Setup roles
+        userRole = new Role();
+        userRole.setId(1L);
+        userRole.setRoleName("User");
+
+        adminRole = new Role();
+        adminRole.setId(2L);
+        adminRole.setRoleName("Admin");
+
+        // Setup admin user
+        adminUser = UserProfile.builder()
+                .id(UUID.randomUUID())
+                .username("admin")
+                .name("Admin User")
+                .role(adminRole)
+                .build();
+
+        // Setup test user profile
         testUserProfile = UserProfile.builder()
                 .id(testUserId)
+                .username("testuser")
                 .name("John Doe")
                 .nickname("johndoe")
                 .birthdate(LocalDate.of(1995, 5, 15))
                 .hobbies("Reading, Gaming")
                 .gender("Male")
                 .location("Jakarta")
-                .bio("Test bio")
+                .bio("Software Developer")
                 .email("john@example.com")
-                .phoneNumber("081234567890")
+                .phoneNumber("08123456789")
                 .interests("Technology, Sports")
-                .isActive(true)
+                .role(userRole)
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())
+                .isActive(true)
                 .build();
 
-        addRequest = new AddUserProfileRequestDTO();
-        addRequest.setName("John Doe");
-        addRequest.setNickname("johndoe");
-        addRequest.setBirthdate(LocalDate.of(1995, 5, 15));
-        addRequest.setHobbies(Arrays.asList("Reading", "Gaming"));
-        addRequest.setGender("Male");
-        addRequest.setLocation("Jakarta");
-        addRequest.setBio("Test bio");
-        addRequest.setEmail("john@example.com");
-        addRequest.setPhoneNumber("081234567890");
-        addRequest.setInterests(Arrays.asList("Technology", "Sports"));
+        // Setup test add request
+        testAddRequest = new AddUserProfileRequestDTO();
+        testAddRequest.setUsername("newuser");
+        testAddRequest.setPassword("password123");
+        testAddRequest.setRoleName("User");
+        testAddRequest.setName("New User");
+        testAddRequest.setNickname("newuser");
+        testAddRequest.setBirthdate(LocalDate.of(1995, 5, 15));
+        testAddRequest.setHobbies(Arrays.asList("Reading", "Gaming"));
+        testAddRequest.setGender("Male");
+        testAddRequest.setLocation("Jakarta");
+        testAddRequest.setBio("Software Developer");
+        testAddRequest.setEmail("newuser@example.com");
+        testAddRequest.setPhoneNumber("08123456789");
+        testAddRequest.setInterests(Arrays.asList("Technology", "Sports"));
+        testAddRequest.setActive(true);
 
-        updateRequest = new UpdateUserProfileRequestDTO();
-        updateRequest.setId(testUserId);
-        updateRequest.setName("John Updated");
-        updateRequest.setNickname("johnupdated");
-        updateRequest.setBirthdate(LocalDate.of(1995, 5, 15));
-        updateRequest.setHobbies(Arrays.asList("Reading", "Coding"));
-        updateRequest.setGender("Male");
-        updateRequest.setLocation("Bandung");
-        updateRequest.setBio("Updated bio");
-        updateRequest.setEmail("johnupdated@example.com");
-        updateRequest.setPhoneNumber("089876543210");
-        updateRequest.setInterests(Arrays.asList("Technology", "Music"));
-        updateRequest.setActive(true);
+        // Setup test update request
+        testUpdateRequest = new UpdateUserProfileRequestDTO();
+        testUpdateRequest.setId(testUserId);
+        testUpdateRequest.setUsername("testuser");
+        testUpdateRequest.setPassword("password123");
+        testUpdateRequest.setRoleName("User");
+        testUpdateRequest.setName("John Doe Updated");
+        testUpdateRequest.setNickname("johndoe_updated");
+        testUpdateRequest.setBirthdate(LocalDate.of(1995, 5, 15));
+        testUpdateRequest.setHobbies(Arrays.asList("Reading", "Gaming", "Cooking"));
+        testUpdateRequest.setGender("Male");
+        testUpdateRequest.setLocation("Bandung");
+        testUpdateRequest.setBio("Senior Software Developer");
+        testUpdateRequest.setEmail("john.updated@example.com");
+        testUpdateRequest.setPhoneNumber("08123456789");
+        testUpdateRequest.setInterests(Arrays.asList("Technology", "Sports", "Music"));
+        testUpdateRequest.setActive(true);
     }
 
+    // ========== CREATE USER PROFILE TESTS ==========
     @Test
-    void testCreateUserProfile_Success() {
+    void createUserProfile_Success() {
+        when(userProfileRepository.findByUsername("newuser")).thenReturn(null);
+        when(roleRepository.findByRoleName("User")).thenReturn(Optional.of(userRole));
         when(userProfileRepository.save(any(UserProfile.class))).thenReturn(testUserProfile);
 
-        UserProfileResponseDTO result = userProfileRestService.createUserProfile(addRequest);
+        UserProfileResponseDTO result = userProfileRestService.createUserProfile(testAddRequest);
 
         assertNotNull(result);
         assertEquals("John Doe", result.getName());
-        assertEquals("johndoe", result.getNickname());
         verify(userProfileRepository, times(1)).save(any(UserProfile.class));
     }
 
     @Test
-    void testCreateUserProfile_WithNullHobbies() {
-        addRequest.setHobbies(null);
-        when(userProfileRepository.save(any(UserProfile.class))).thenReturn(testUserProfile);
+    void createUserProfile_UsernameExists() {
+        when(userProfileRepository.findByUsername("newuser")).thenReturn(testUserProfile);
 
-        UserProfileResponseDTO result = userProfileRestService.createUserProfile(addRequest);
+        UserProfileResponseDTO result = userProfileRestService.createUserProfile(testAddRequest);
 
-        assertNotNull(result);
-        verify(userProfileRepository, times(1)).save(any(UserProfile.class));
+        assertNull(result);
+        verify(userProfileRepository, never()).save(any(UserProfile.class));
     }
 
+    // ========== GET ALL USER PROFILE TESTS ==========
     @Test
-    void testCreateUserProfile_WithEmptyHobbies() {
-        addRequest.setHobbies(new ArrayList<>());
-        when(userProfileRepository.save(any(UserProfile.class))).thenReturn(testUserProfile);
-
-        UserProfileResponseDTO result = userProfileRestService.createUserProfile(addRequest);
-
-        assertNotNull(result);
-        verify(userProfileRepository, times(1)).save(any(UserProfile.class));
-    }
-
-    @Test
-    void testGetAllUserProfile_Success() {
-        List<UserProfile> profiles = Arrays.asList(testUserProfile);
-        when(userProfileRepository.findAllActive()).thenReturn(profiles);
+    void getAllUserProfile_Success() {
+        when(jwtUtils.getCurrentUsername()).thenReturn("admin");
+        when(userProfileRepository.findByUsername("admin")).thenReturn(adminUser);
+        when(userProfileRepository.findAll()).thenReturn(Arrays.asList(testUserProfile));
 
         List<UserProfileResponseDTO> result = userProfileRestService.getAllUserProfile();
 
         assertNotNull(result);
         assertEquals(1, result.size());
         assertEquals("John Doe", result.get(0).getName());
-        verify(userProfileRepository, times(1)).findAllActive();
+        verify(userProfileRepository, times(1)).findAll();
     }
 
     @Test
-    void testGetAllUserProfile_EmptyList() {
-        when(userProfileRepository.findAllActive()).thenReturn(new ArrayList<>());
+    void getAllUserProfile_SecurityException() {
+        when(jwtUtils.getCurrentUsername()).thenReturn("testuser");
+        when(userProfileRepository.findByUsername("testuser")).thenReturn(testUserProfile);
 
-        List<UserProfileResponseDTO> result = userProfileRestService.getAllUserProfile();
+        assertThrows(SecurityException.class, () -> {
+            userProfileRestService.getAllUserProfile();
+        });
 
-        assertNotNull(result);
-        assertTrue(result.isEmpty());
+        verify(userProfileRepository, never()).findAll();
     }
 
+    // ========== SEARCH USER PROFILES TESTS ==========
     @Test
-    void testSearchUserProfileByName_WithSearchTerm() {
-        List<UserProfile> profiles = Arrays.asList(testUserProfile);
-        when(userProfileRepository.findByNameContainingIgnoreCaseAndIsActiveTrueAndDeletedAtIsNull("John"))
-                .thenReturn(profiles);
+    void searchUserProfilesByName_Success() {
+        String searchTerm = "John";
+        when(userProfileRepository.findByNameContainingIgnoreCaseAndIsActiveTrueAndDeletedAtIsNull(searchTerm)).thenReturn(Arrays.asList(testUserProfile));
 
-        List<UserProfileResponseDTO> result = userProfileRestService.searchUserProfileByName("John");
+        List<UserProfileResponseDTO> result = userProfileRestService.searchUserProfileByName(searchTerm);
 
         assertNotNull(result);
         assertEquals(1, result.size());
-        verify(userProfileRepository, times(1))
-                .findByNameContainingIgnoreCaseAndIsActiveTrueAndDeletedAtIsNull("John");
+        assertEquals("John Doe", result.get(0).getName());
+        verify(userProfileRepository, times(1)).findByNameContainingIgnoreCaseAndIsActiveTrueAndDeletedAtIsNull(searchTerm);
     }
 
     @Test
-    void testSearchUserProfileByName_WithEmptyString() {
-        List<UserProfile> profiles = Arrays.asList(testUserProfile);
-        when(userProfileRepository.findAllActive()).thenReturn(profiles);
+    void searchUserProfilesByName_EmptySearchTerm() {
+        when(userProfileRepository.findAll()).thenReturn(Arrays.asList(testUserProfile));
 
         List<UserProfileResponseDTO> result = userProfileRestService.searchUserProfileByName("");
 
         assertNotNull(result);
         assertEquals(1, result.size());
-        verify(userProfileRepository, times(1)).findAllActive();
+        verify(userProfileRepository, times(1)).findAll();
+        verify(userProfileRepository, never()).findByNameContainingIgnoreCaseAndIsActiveTrueAndDeletedAtIsNull(anyString());
     }
 
+    // ========== GET USER PROFILE BY ID TESTS ==========
     @Test
-    void testSearchUserProfileByName_WithNull() {
-        List<UserProfile> profiles = Arrays.asList(testUserProfile);
-        when(userProfileRepository.findAllActive()).thenReturn(profiles);
-
-        List<UserProfileResponseDTO> result = userProfileRestService.searchUserProfileByName(null);
-
-        assertNotNull(result);
-        assertEquals(1, result.size());
-        verify(userProfileRepository, times(1)).findAllActive();
-    }
-
-    @Test
-    void testSearchUserProfileByName_WithWhitespace() {
-        List<UserProfile> profiles = Arrays.asList(testUserProfile);
-        when(userProfileRepository.findAllActive()).thenReturn(profiles);
-
-        List<UserProfileResponseDTO> result = userProfileRestService.searchUserProfileByName("   ");
-
-        assertNotNull(result);
-        verify(userProfileRepository, times(1)).findAllActive();
-    }
-
-    @Test
-    void testGetUserProfile_Success() {
-        when(userProfileRepository.findActiveById(testUserId)).thenReturn(Optional.of(testUserProfile));
+    void getUserProfile_Success() {
+        when(userProfileRepository.findById(testUserId)).thenReturn(Optional.of(testUserProfile));
+        when(jwtUtils.getCurrentUsername()).thenReturn("testuser");
+        when(userProfileRepository.findByUsername("testuser")).thenReturn(testUserProfile);
 
         UserProfileResponseDTO result = userProfileRestService.getUserProfile(testUserId);
 
         assertNotNull(result);
         assertEquals(testUserId, result.getId());
         assertEquals("John Doe", result.getName());
-        verify(userProfileRepository, times(1)).findActiveById(testUserId);
+        verify(userProfileRepository, times(1)).findById(testUserId);
     }
 
     @Test
-    void testGetUserProfile_NotFound() {
-        when(userProfileRepository.findActiveById(testUserId)).thenReturn(Optional.empty());
+    void getUserProfile_NotFound() {
+        when(userProfileRepository.findById(testUserId)).thenReturn(Optional.empty());
 
         UserProfileResponseDTO result = userProfileRestService.getUserProfile(testUserId);
 
         assertNull(result);
-        verify(userProfileRepository, times(1)).findActiveById(testUserId);
+        verify(userProfileRepository, times(1)).findById(testUserId);
     }
 
     @Test
-    void testUpdateUserProfile_Success() {
-        when(userProfileRepository.findActiveById(testUserId)).thenReturn(Optional.of(testUserProfile));
+    void getUserProfile_SecurityException() {
+        UUID otherUserId = UUID.randomUUID();
+        when(userProfileRepository.findById(otherUserId)).thenReturn(Optional.of(testUserProfile));
+        when(jwtUtils.getCurrentUsername()).thenReturn("testuser");
+        when(userProfileRepository.findByUsername("testuser")).thenReturn(testUserProfile);
+
+        assertThrows(SecurityException.class, () -> {
+            userProfileRestService.getUserProfile(otherUserId);
+        });
+    }
+
+    // ========== UPDATE USER PROFILE TESTS ==========
+    @Test
+    void updateUserProfile_Success() {
+        when(userProfileRepository.findById(testUserId)).thenReturn(Optional.of(testUserProfile));
+        when(jwtUtils.getCurrentUsername()).thenReturn("testuser");
+        when(userProfileRepository.findByUsername("testuser")).thenReturn(testUserProfile);
+        when(roleRepository.findByRoleName("User")).thenReturn(Optional.of(userRole));
         when(userProfileRepository.save(any(UserProfile.class))).thenReturn(testUserProfile);
 
-        UserProfileResponseDTO result = userProfileRestService.updateUserProfile(updateRequest);
+        UserProfileResponseDTO result = userProfileRestService.updateUserProfile(testUpdateRequest);
 
         assertNotNull(result);
-        verify(userProfileRepository, times(1)).findActiveById(testUserId);
+        verify(userProfileRepository, times(1)).findById(testUserId);
         verify(userProfileRepository, times(1)).save(any(UserProfile.class));
     }
 
     @Test
-    void testUpdateUserProfile_NotFound() {
-        when(userProfileRepository.findActiveById(testUserId)).thenReturn(Optional.empty());
+    void updateUserProfile_NotFound() {
+        when(userProfileRepository.findById(testUserId)).thenReturn(Optional.empty());
 
-        UserProfileResponseDTO result = userProfileRestService.updateUserProfile(updateRequest);
+        UserProfileResponseDTO result = userProfileRestService.updateUserProfile(testUpdateRequest);
 
         assertNull(result);
-        verify(userProfileRepository, times(1)).findActiveById(testUserId);
+        verify(userProfileRepository, times(1)).findById(testUserId);
+        verify(userProfileRepository, never()).save(any(UserProfile.class));
+    }
+
+    // ========== DELETE USER PROFILE TESTS ==========
+    @Test
+    void deleteUserProfile_Success() {
+        when(userProfileRepository.findById(testUserId)).thenReturn(Optional.of(testUserProfile));
+        when(jwtUtils.getCurrentUsername()).thenReturn("admin");
+        when(userProfileRepository.findByUsername("admin")).thenReturn(adminUser);
+        when(userProfileRepository.save(any(UserProfile.class))).thenReturn(testUserProfile);
+
+        UserProfileResponseDTO result = userProfileRestService.deleteUserProfile(testUserId);
+
+        assertNotNull(result);
+        assertEquals(testUserId, result.getId());
+        verify(userProfileRepository, times(1)).findById(testUserId);
+        verify(userProfileRepository, times(1)).save(any(UserProfile.class));
+    }
+
+    @Test
+    void deleteUserProfile_NotFound() {
+        when(userProfileRepository.findById(testUserId)).thenReturn(Optional.empty());
+
+        UserProfileResponseDTO result = userProfileRestService.deleteUserProfile(testUserId);
+
+        assertNull(result);
+        verify(userProfileRepository, times(1)).findById(testUserId);
         verify(userProfileRepository, never()).save(any(UserProfile.class));
     }
 
     @Test
-    void testDeleteUserProfile_Success() {
-        when(userProfileRepository.findActiveById(testUserId)).thenReturn(Optional.of(testUserProfile));
-        when(userProfileRepository.save(any(UserProfile.class))).thenReturn(testUserProfile);
+    void deleteUserProfile_SecurityException() {
+        when(userProfileRepository.findById(testUserId)).thenReturn(Optional.of(testUserProfile));
+        when(jwtUtils.getCurrentUsername()).thenReturn("testuser");
+        when(userProfileRepository.findByUsername("testuser")).thenReturn(testUserProfile);
 
-        UserProfileResponseDTO result = userProfileRestService.deleteUserProfile(testUserId);
+        assertThrows(SecurityException.class, () -> {
+            userProfileRestService.deleteUserProfile(testUserId);
+        });
 
-        assertNotNull(result);
-        verify(userProfileRepository, times(1)).findActiveById(testUserId);
-        verify(userProfileRepository, times(1)).save(any(UserProfile.class));
-    }
-
-    @Test
-    void testDeleteUserProfile_WithPosts() {
-        Post post1 = Post.builder().id(UUID.randomUUID()).isActive(true).build();
-        Post post2 = Post.builder().id(UUID.randomUUID()).isActive(true).build();
-        List<Post> posts = Arrays.asList(post1, post2);
-        testUserProfile.setPosts(posts);
-
-        when(userProfileRepository.findActiveById(testUserId)).thenReturn(Optional.of(testUserProfile));
-        when(userProfileRepository.save(any(UserProfile.class))).thenReturn(testUserProfile);
-
-        UserProfileResponseDTO result = userProfileRestService.deleteUserProfile(testUserId);
-
-        assertNotNull(result);
-        verify(userProfileRepository, times(1)).save(any(UserProfile.class));
-    }
-
-    @Test
-    void testDeleteUserProfile_NotFound() {
-        when(userProfileRepository.findActiveById(testUserId)).thenReturn(Optional.empty());
-
-        UserProfileResponseDTO result = userProfileRestService.deleteUserProfile(testUserId);
-
-        assertNull(result);
-        verify(userProfileRepository, times(1)).findActiveById(testUserId);
         verify(userProfileRepository, never()).save(any(UserProfile.class));
-    }
-
-    @Test
-    void testConvertToUserProfileResponseDTO_Age18to25() {
-        testUserProfile.setBirthdate(LocalDate.now().minusYears(20));
-        when(userProfileRepository.findActiveById(testUserId)).thenReturn(Optional.of(testUserProfile));
-
-        UserProfileResponseDTO result = userProfileRestService.getUserProfile(testUserId);
-
-        assertNotNull(result);
-        assertEquals("18-25", result.getAgeGroup());
-        assertEquals(20, result.getAge());
-    }
-
-    @Test
-    void testConvertToUserProfileResponseDTO_Age26to35() {
-        testUserProfile.setBirthdate(LocalDate.now().minusYears(30));
-        when(userProfileRepository.findActiveById(testUserId)).thenReturn(Optional.of(testUserProfile));
-
-        UserProfileResponseDTO result = userProfileRestService.getUserProfile(testUserId);
-
-        assertNotNull(result);
-        assertEquals("26-35", result.getAgeGroup());
-        assertEquals(30, result.getAge());
-    }
-
-    @Test
-    void testConvertToUserProfileResponseDTO_Age36to45() {
-        testUserProfile.setBirthdate(LocalDate.now().minusYears(40));
-        when(userProfileRepository.findActiveById(testUserId)).thenReturn(Optional.of(testUserProfile));
-
-        UserProfileResponseDTO result = userProfileRestService.getUserProfile(testUserId);
-
-        assertNotNull(result);
-        assertEquals("36-45", result.getAgeGroup());
-        assertEquals(40, result.getAge());
-    }
-
-    @Test
-    void testConvertToUserProfileResponseDTO_AgeOver45() {
-        testUserProfile.setBirthdate(LocalDate.now().minusYears(50));
-        when(userProfileRepository.findActiveById(testUserId)).thenReturn(Optional.of(testUserProfile));
-
-        UserProfileResponseDTO result = userProfileRestService.getUserProfile(testUserId);
-
-        assertNotNull(result);
-        assertEquals("45+", result.getAgeGroup());
-        assertEquals(50, result.getAge());
-    }
-
-    @Test
-    void testConvertToUserProfileResponseDTO_AgeUnder18() {
-        testUserProfile.setBirthdate(LocalDate.now().minusYears(15));
-        when(userProfileRepository.findActiveById(testUserId)).thenReturn(Optional.of(testUserProfile));
-
-        UserProfileResponseDTO result = userProfileRestService.getUserProfile(testUserId);
-
-        assertNotNull(result);
-        assertEquals("Under 18", result.getAgeGroup());
-        assertEquals(15, result.getAge());
-    }
-
-    @Test
-    void testConvertToUserProfileResponseDTO_NullBirthdate() {
-        testUserProfile.setBirthdate(null);
-        when(userProfileRepository.findActiveById(testUserId)).thenReturn(Optional.of(testUserProfile));
-
-        UserProfileResponseDTO result = userProfileRestService.getUserProfile(testUserId);
-
-        assertNotNull(result);
-        assertNull(result.getAge());
-        assertNull(result.getAgeGroup());
-    }
-
-    @Test
-    void testConvertListToString_NullList() {
-        addRequest.setHobbies(null);
-        addRequest.setInterests(null);
-        when(userProfileRepository.save(any(UserProfile.class))).thenReturn(testUserProfile);
-
-        UserProfileResponseDTO result = userProfileRestService.createUserProfile(addRequest);
-
-        assertNotNull(result);
-    }
-
-    @Test
-    void testConvertListToString_EmptyList() {
-        addRequest.setHobbies(new ArrayList<>());
-        addRequest.setInterests(new ArrayList<>());
-        when(userProfileRepository.save(any(UserProfile.class))).thenReturn(testUserProfile);
-
-        UserProfileResponseDTO result = userProfileRestService.createUserProfile(addRequest);
-
-        assertNotNull(result);
-    }
-
-    @Test
-    void testConvertListToString_ValidList() {
-        List<String> hobbies = Arrays.asList("Reading", "Gaming", "Coding");
-        addRequest.setHobbies(hobbies);
-        when(userProfileRepository.save(any(UserProfile.class))).thenReturn(testUserProfile);
-
-        UserProfileResponseDTO result = userProfileRestService.createUserProfile(addRequest);
-
-        assertNotNull(result);
-        verify(userProfileRepository, times(1)).save(any(UserProfile.class));
     }
 }

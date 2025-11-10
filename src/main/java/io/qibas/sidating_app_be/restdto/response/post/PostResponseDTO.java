@@ -20,7 +20,11 @@ public class PostResponseDTO {
     private String caption;
     private String imageUrl;
     private LocalDateTime createdAt;
+    // private LocalDateTime updatedAt;
+
     private List<String> likes;
     private Integer likeCount;
     private String timeAgo;
+
+    //  private boolean isActive;
 }   

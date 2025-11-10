@@ -17,7 +17,7 @@ public class UpdatePostRequestDto {
     @NotNull(message = "Post Id required")
     private UUID id;
 
-    private UUID userProfileId;
+    // private UUID userProfileId;
 
     @Size(max = 500, message = "must not exceed 500 characters")
     private String imageUrl;
@@ -25,5 +25,5 @@ public class UpdatePostRequestDto {
     @Size(max = 1000, message = "must not exceed 1000 characters")
     private String caption;
 
-    private Boolean isActive;
+    private boolean isActive;
 }
