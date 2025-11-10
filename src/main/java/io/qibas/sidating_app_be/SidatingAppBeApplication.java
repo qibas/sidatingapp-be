@@ -29,7 +29,7 @@ public class SidatingAppBeApplication {
             System.out.println("Generating dummy user profiles...");
             Faker faker = new Faker(Locale.of("id_ID"));
 
-            for (int i = 0; i < 10; i++) {
+            for (int i = 0; i < 100; i++) {
                 Name name = faker.name();
                 CreateUserDto createUserDto = CreateUserDto.builder()
                         .name(name.fullName())
