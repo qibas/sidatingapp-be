@@ -221,7 +221,8 @@ public class UserProfileRestServiceImpl implements UserProfileRestService {
                 .interests(userProfile.getInterests())
                 .createdAt(userProfile.getCreatedAt())
                 .updatedAt(userProfile.getUpdatedAt())
-                .isActive(userProfile.isActive()) // ✅ Perbaiki method call
+                .isActive(userProfile.isActive())
+                .roleName(userProfile.getRole().getRoleName()) 
                 .build();
     }
 

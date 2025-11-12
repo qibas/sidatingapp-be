@@ -1,3 +1,6 @@
+server:
+  port: 8080
+
 spring:
   main:
     allow-circular-references: true
@@ -20,3 +23,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+
+sidating-app-be:
+  app:
+    jwtSecret: "${JWT_SECRET_KEY}"
+    jwtExpirationMs: 86400000

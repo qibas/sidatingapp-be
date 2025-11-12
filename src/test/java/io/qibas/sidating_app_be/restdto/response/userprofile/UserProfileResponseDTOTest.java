@@ -102,11 +102,12 @@ public class UserProfileResponseDTOTest {
         String interests = "Technology, Music";
         LocalDateTime createdAt = LocalDateTime.now();
         LocalDateTime updatedAt = LocalDateTime.now();
-        Boolean isActive = true;
+        Boolean isActive = true;            
+        String roleName = "USER";
 
         UserProfileResponseDTO dto = new UserProfileResponseDTO(
                 id, name, nickname, birthdate, age, ageGroup, hobbies, gender,
-                location, bio, email, phoneNumber, interests, createdAt, updatedAt, isActive);
+                location, bio, email, phoneNumber, interests, createdAt, updatedAt, isActive, roleName);
 
         assertEquals(id, dto.getId());
         assertEquals(name, dto.getName());
@@ -124,6 +125,7 @@ public class UserProfileResponseDTOTest {
         assertEquals(createdAt, dto.getCreatedAt());
         assertEquals(updatedAt, dto.getUpdatedAt());
         assertEquals(isActive, dto.isActive());
+        assertEquals(roleName, dto.getRoleName());
     }
 
     @Test

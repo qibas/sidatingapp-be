@@ -30,4 +30,5 @@ public class UserProfileResponseDTO {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private boolean isActive;
+    private String roleName;
 }
